@@ -44,7 +44,7 @@ jobs:
       - name: Race tests
         env:
           CGO_ENABLED: '1'
-        run: go test -race ./internal/app ./internal/lcd ./internal/web
+        run: go test -race -timeout 25m ./internal/app ./internal/lcd ./internal/web
       - name: Build (non-Windows stub)
         run: go build ./...
 

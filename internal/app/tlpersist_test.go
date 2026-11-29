@@ -51,7 +51,7 @@ func startEngine(t *testing.T, accepted bool) *Engine {
 	dir := t.TempDir()
 	cfg := `{"panels":{}}`
 	if accepted {
-		cfg = `{"disclaimer":{"version":3},"tl_serial_migrated":true,"tl_start_image_on":true,"panels":{}}`
+		cfg = `{"disclaimer":{"version":4},"tl_serial_migrated":true,"tl_start_image_on":true,"panels":{}}`
 	}
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
