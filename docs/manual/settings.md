@@ -129,7 +129,7 @@ Give programs only the rights they need: **Read only** is enough for displaying,
 - **Export diagnostics**: saves a ZIP file with the log tail, cleaned settings, versions, display list and lighting report. Names, paths, addresses and tokens are removed. Nothing is sent; check the file before passing it on. Optional **Capture (30 s)**: records the data packets between CaseHUD and the lighting devices for 30 seconds (only while lighting is active; change e.g. the effect meanwhile). They may contain hardware identifiers of the controller.
 - **Data folder** (Expert mode): opens `%APPDATA%\casehud`
 - **Open source**: projects CaseHUD is built on
-- **License**: © 2026 kewe87 · GNU GPL v3.0
+- **License**: © 2026 kewe87 · PolyForm Noncommercial 1.0.0
 - **Privacy** and **Disclaimer**: texts as in the [README](../../README.md#network-and-privacy); the status shows when the disclaimer was accepted
 - **Allow screen and audio effects**: consent for the lighting effects Screen ambilight and Audio visualizer. Turning it off withdraws the permission and resets a running effect to the default effect ([Screen ambilight and audio visualizer](lighting.md#screen-ambilight-and-audio-visualizer)).
 

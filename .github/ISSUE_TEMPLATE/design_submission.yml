@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Die Galerie in CaseHUD liest ihre Designs aus dem Repo [kewe87/CaseHUD-Library](https://github.com/kewe87/CaseHUD-Library) (CC BY 4.0). Reiche dein Design hier ein, es wird dort aufgenommen. Vorschaubilder sind nicht nötig, CaseHUD rendert sie selbst. / The gallery in CaseHUD reads its designs from [kewe87/CaseHUD-Library](https://github.com/kewe87/CaseHUD-Library) (CC BY 4.0). Submit your design here and it will be added there. No preview images needed, CaseHUD renders them itself.
+        Die Galerie in CaseHUD liest ihre Designs aus dem Repo [kewe87/CaseHUD-Library](https://github.com/kewe87/CaseHUD-Library) (CC BY-NC 4.0). Reiche dein Design hier ein, es wird dort aufgenommen. Vorschaubilder sind nicht nötig, CaseHUD rendert sie selbst. / The gallery in CaseHUD reads its designs from [kewe87/CaseHUD-Library](https://github.com/kewe87/CaseHUD-Library) (CC BY-NC 4.0). Submit your design here and it will be added there. No preview images needed, CaseHUD renders them itself.
 
         Export: Designs, Design wählen, als JSON exportieren. / Export: Designs, pick a design, export as JSON.
   - type: input
@@ -53,7 +53,7 @@ body:
     attributes:
       label: Lizenz / Licence
       options:
-        - label: Das Design ist mein eigenes Werk und darf unter CC BY 4.0 veröffentlicht werden. / The design is my own work and may be published under CC BY 4.0.
+        - label: Das Design ist mein eigenes Werk und darf unter CC BY-NC 4.0 veröffentlicht werden. / The design is my own work and may be published under CC BY-NC 4.0.
           required: true
         - label: Es enthält keine fremden Bilder, Schriften oder Marken ohne Erlaubnis. / It contains no third-party images, fonts or trademarks without permission.
           required: true

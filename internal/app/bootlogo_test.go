@@ -1,5 +1,5 @@
 // Copyright (C) 2026 kewe87
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package app
 
@@ -141,7 +141,7 @@ func TestRemoveBootLogoFailuresKeepRecord(t *testing.T) {
 func TestRemoveBootLogoDemoSendsNothing(t *testing.T) {
 	countDiscovery(t)
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"disclaimer":{"version":3},"panels":{}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"disclaimer":{"version":4},"panels":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	e := &Engine{Store: &Store{Dir: dir}, Demo: true}

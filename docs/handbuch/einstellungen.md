@@ -129,7 +129,7 @@ Programme sollten nur bekannte Rechte bekommen: **Nur lesen** reicht zum Anzeige
 - **Diagnose exportieren**: speichert eine ZIP-Datei mit Protokollende, bereinigten Einstellungen, Versionen, Display-Liste und Beleuchtungsbericht. Namen, Pfade, Adressen und Tokens werden entfernt. Es wird nichts gesendet; Datei vor der Weitergabe prüfen. Optional **Mitschnitt (30 s)**: zeichnet 30 Sekunden lang die Datenpakete zwischen CaseHUD und den Beleuchtungsgeräten auf (nur bei aktiver Beleuchtung; währenddessen z. B. den Effekt ändern). Sie können Hardware-Kennungen des Controllers enthalten.
 - **Datenordner** (Expertenmodus): öffnet `%APPDATA%\casehud`
 - **Open Source**: Projekte, auf denen CaseHUD aufbaut
-- **Lizenz**: © 2026 kewe87 · GNU GPL v3.0
+- **Lizenz**: © 2026 kewe87 · PolyForm Noncommercial 1.0.0
 - **Datenschutz** und **Haftungsausschluss**: Texte wie in der [README](../../README.md#netzwerk-und-datenschutz); der Status zeigt, wann dem Haftungsausschluss zugestimmt wurde
 - **Bildschirm- und Audio-Effekte erlauben**: Zustimmung für die Beleuchtungseffekte Bildschirm-Ambilight und Audio-Visualizer. Ausschalten widerruft die Erlaubnis und stellt einen laufenden Effekt auf den Standardeffekt zurück ([Bildschirm-Ambilight und Audio-Visualizer](beleuchtung.md#bildschirm-ambilight-und-audio-visualizer)).
 

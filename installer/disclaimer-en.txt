@@ -1,6 +1,6 @@
 Disclaimer
 
-CaseHUD is free open-source software under the GPL-3.0 and is provided without any warranty (see GPL-3.0, sections 15 and 16).
+CaseHUD is free software under the PolyForm Noncommercial License 1.0.0 (non-commercial) and is provided without any warranty (see LICENSE, "No Liability").
 
 Devices are driven through unofficial, independently developed protocols. Use is at your own risk.
 

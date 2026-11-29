@@ -1,5 +1,5 @@
 // Copyright (C) 2026 kewe87
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package app
 
@@ -13,7 +13,7 @@ import (
 // DisclaimerVersion is the version of the disclaimer text (installer/disclaimer-*.txt,
 // README, first-start dialog). Raise it when the text changes in substance:
 // everyone is asked again and CaseHUD sends nothing to a device until they agree.
-const DisclaimerVersion = 3
+const DisclaimerVersion = 4
 
 // ErrAckRequired is returned when a switch needs a one-time confirmation first.
 var ErrAckRequired = errors.New("confirmation required")

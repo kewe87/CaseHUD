@@ -1,5 +1,5 @@
 // Copyright (C) 2026 kewe87
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 // Package aiconnect finds installed AI apps that can start local MCP servers
 // and adds or removes the CaseHUD entry in their configuration. It only ever

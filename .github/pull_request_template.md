@@ -4,7 +4,7 @@ Dieses Repo veröffentlicht nur Release- bzw. Milestone-Stände als einzelne Com
 
 This repo only publishes release/milestone states as single commits. Good suggestions are applied locally and appear in the next release; the PR is closed with thanks instead of being merged.
 
-Beiträge stehen unter der GPL-3.0. / Contributions are licensed under GPL-3.0.
+Beiträge stehen unter der PolyForm Noncommercial License 1.0.0, kewe87 darf sie auch unter anderen Bedingungen lizenzieren. / Contributions are licensed under the PolyForm Noncommercial License 1.0.0; kewe87 may also license them under other terms.
 
 ## Was ändert sich? / What changes?
 

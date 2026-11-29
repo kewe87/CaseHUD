@@ -1,5 +1,5 @@
 // Copyright (C) 2026 kewe87
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package app
 
@@ -98,7 +98,7 @@ func TestNoDeviceOutputBeforeDisclaimer(t *testing.T) {
 func TestAcceptedStartOpensDevices(t *testing.T) {
 	n := countDiscovery(t)
 	dir := t.TempDir()
-	cfg := `{"disclaimer":{"version":3,"at":"2026-01-01T00:00:00Z"},"panels":{}}`
+	cfg := `{"disclaimer":{"version":4,"at":"2026-01-01T00:00:00Z"},"panels":{}}`
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}

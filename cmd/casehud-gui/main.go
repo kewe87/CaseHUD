@@ -1,5 +1,5 @@
 // Copyright (C) 2026 kewe87
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 // Command casehud-gui is the desktop app: it streams to all supported displays in
 // the background and offers a GUI (tray icon + window on Windows, browser
