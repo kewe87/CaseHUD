@@ -288,6 +288,10 @@ func (s *stick) Conflicts() []string {
 	return conflicts.RAM
 }
 
+// HoldInLowLoad implements leds.HoldsInLowLoad: the SMBus is shared with the
+// sensors and slow, so a stick keeps its colors while a game runs.
+func (s *stick) HoldInLowLoad() bool { return true }
+
 // SetFrame sends direct mode (first frame only), the colors and apply as one batch.
 func (s *stick) SetFrame(frame map[string][]color.RGBA) error {
 	cols := frame["leds"]

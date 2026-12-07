@@ -100,6 +100,8 @@ namespace CaseHUD.Sensors
         private volatile bool _hardwareOpen;
         private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
         private readonly SnapshotClock _clock = new SnapshotClock();
+        private readonly GamingHint _gaming = new GamingHint();
+        private PollSchedule _schedule;
 
         public void Start()
         {
@@ -159,7 +161,7 @@ namespace CaseHUD.Sensors
                 _holds = new ControlHolds(new LhmControlPorts(() => _hardwareOpen ? _computer.Hardware : null, Log.Write), Log.Write,
                     null, new FileHoldJournal(FileHoldJournal.DefaultPath, Log.Write));
                 _coolingPipe = CoolingConnection.CreateHost(_holds, CoolingAllowList.CreateDefault(Log.Write).IsAllowed, Log.Write,
-                    ClientImage.ForThisService(ClientImage.CoolingClients));
+                    ClientImage.ForThisService(ClientImage.CoolingClients), _gaming);
                 _coolingPipe.Start();
                 _holdsSweep = new Timer(_ => _holds.Sweep(), null, CoolingConnection.SweepMs, CoolingConnection.SweepMs);
             }
@@ -199,6 +201,7 @@ namespace CaseHUD.Sensors
             Log.Write("hardware opened in " + sw.ElapsedMilliseconds + " ms");
             _hardwareOpen = true;
 
+            _schedule = new PollSchedule(() => _gaming.Active);
             var failed = new HashSet<string>();
             bool first = true;
             while (_running)
@@ -207,6 +210,8 @@ namespace CaseHUD.Sensors
                 {
                     try
                     {
+                        // Slow hardware (memory, drives, power supplies) is read less often; its age stays true.
+                        if (!_schedule.Due(hw.Identifier.ToString(), PollClassOf(hw.HardwareType))) continue;
                         Update(hw);
                         _clock.Updated(hw.Identifier.ToString());
                     }
@@ -232,6 +237,21 @@ namespace CaseHUD.Sensors
                     LogInventory();
                 }
                 Thread.Sleep(1000);
+            }
+        }
+
+        // Only the types named here are read less often; a type that is new or not named stays at every second.
+        private static PollClass PollClassOf(HardwareType type)
+        {
+            switch (type)
+            {
+                case HardwareType.Memory:
+                case HardwareType.Psu:
+                    return PollClass.Slow;
+                case HardwareType.Storage:
+                    return PollClass.Storage;
+                default:
+                    return PollClass.Fast;
             }
         }
 

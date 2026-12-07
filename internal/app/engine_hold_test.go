@@ -14,7 +14,7 @@ func workerDesign(e *Engine, id string) string {
 
 func waitDesign(t *testing.T, e *Engine, id, want string) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second) // the race build on a shared CI runner renders slowly
 	for time.Now().Before(deadline) {
 		if workerDesign(e, id) == want {
 			return

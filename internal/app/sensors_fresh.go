@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"log"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +29,29 @@ const (
 	sensorFrozenSparse = 10 * time.Minute
 	sensorRichCount    = 8
 )
+
+// The sensor service reads memory modules and power supplies every 10 s (30 s
+// while a game runs) and drives every 30 s (120 s in a game), because that costs
+// the most and changes slowly. Their readings are that old by design, so the limit
+// for exactly these types is the slowest rate plus room for a late pass. Everything
+// else, which the fans and the pump follow, keeps sensorMaxAge.
+const (
+	sensorMaxAgeSlow    = 45 * time.Second
+	sensorMaxAgeStorage = 150 * time.Second
+)
+
+// maxAgeOf is how old a reading of this sensor may be before it counts as missing.
+func maxAgeOf(key string) time.Duration {
+	// Keys look like /nvme/0/temperature/0 or /memory/dimm/1/temperature/0.
+	kind, _, _ := strings.Cut(strings.TrimPrefix(key, "/"), "/")
+	switch kind {
+	case "ram", "vram", "memory", "psu": // memory and power supply groups of the sensor service
+		return sensorMaxAgeSlow
+	case "ata", "scsi", "nvme", "usb", "sd", "mmc", "raid", "sas", "ahci", "virtual", "disk": // storage, by transport
+		return sensorMaxAgeStorage
+	}
+	return sensorMaxAge
+}
 
 // freshWatch follows the snapshots of one provider.
 type freshWatch struct {
@@ -129,7 +153,7 @@ func (w *freshWatch) filter(rs []metrics.Reading) []metrics.Reading {
 	out := make([]metrics.Reading, 0, len(rs))
 	stale := 0
 	for _, r := range rs {
-		if overdue || r.AgeKnown && r.Age+wait > sensorMaxAge {
+		if overdue || r.AgeKnown && r.Age+wait > maxAgeOf(r.Key) {
 			stale++
 			continue
 		}

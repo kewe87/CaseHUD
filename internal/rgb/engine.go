@@ -64,7 +64,28 @@ type Engine struct {
 	// offFailed: device ID -> its last SetOff to "off" failed, so a new
 	// entry for it must write for real instead of taking the state over.
 	offFailed sync.Map
+
+	// lowLoad: a game runs (SetLowLoad). gen counts the changes that must
+	// reach a device that holds its last frame meanwhile.
+	lowLoad atomic.Bool
+	gen     atomic.Uint64
 }
+
+// LowFPS is the frame rate the engine drops to under SetLowLoad.
+const LowFPS = 15
+
+// HoldsInLowLoad is implemented by a Device that keeps its last colors while
+// SetLowLoad is on: it gets no frames then, except one for a real change (new
+// effect, setting, brightness, off state, accent, pause).
+type HoldsInLowLoad interface{ HoldInLowLoad() bool }
+
+// SetLowLoad lowers the load while a game runs: at most LowFPS frames a second,
+// and devices that implement HoldsInLowLoad keep their last colors. Switching
+// it off restores the normal rate; nothing is written because of the switch.
+func (e *Engine) SetLowLoad(on bool) { e.lowLoad.Store(on) }
+
+// LowLoad reports whether SetLowLoad is on.
+func (e *Engine) LowLoad() bool { return e.lowLoad.Load() }
 
 type discovery struct {
 	devices []backendDevice
@@ -85,10 +106,15 @@ type deviceEntry struct {
 	msg     string
 
 	// owned by the engine goroutine
-	zones  []zoneRuntime
-	frame  map[string][]color.RGBA
-	lit    bool // received at least one frame since the last pause
-	worker *deviceWorker
+	zones []zoneRuntime
+	frame map[string][]color.RGBA
+	lit   bool // received at least one frame since the last pause
+	// held/heldKey: the frame sent under SetLowLoad for a device that
+	// holds its colors, and the state it belongs to.
+	held      bool
+	heldKey   holdKey
+	heldDirty bool // it shows something other than the last effect frame
+	worker    *deviceWorker
 
 	// Off handling. offSent is the engine goroutine's; the others are
 	// guarded by Engine.mu.
@@ -122,6 +148,12 @@ const (
 // (rate limit, missing consent, passive mode). The engine tries again later
 // without counting it as a failure.
 var ErrOffBlocked = errors.New("leds: off state not written")
+
+// holdKey is the state a held frame belongs to.
+type holdKey struct {
+	gen    uint64
+	paused bool
+}
 
 type zoneRuntime struct {
 	id    string
@@ -401,8 +433,12 @@ func (e *Engine) SetPaused(p bool) {
 func (e *Engine) SetAccent(c color.RGBA) {
 	c.A = 255
 	e.mu.Lock()
+	changed := e.accent != c
 	e.accent = c
 	e.mu.Unlock()
+	if changed {
+		e.gen.Add(1)
+	}
 }
 
 // SetDeviceOverlay sets settings that are passed to the device's Configure
@@ -433,6 +469,7 @@ func (e *Engine) SetDeviceOverlay(id string, p Params) {
 		e.overlay[id] = cp
 	}
 	e.layoutDirty = true
+	e.gen.Add(1)
 }
 
 // DeviceOverlay returns a copy of the overlay of a device (nil: none).
@@ -521,6 +558,7 @@ func (e *Engine) update(change func(*Config), flags func()) {
 	e.mu.Lock()
 	change(&e.cfg)
 	e.cfg.normalize()
+	e.gen.Add(1)
 	if flags != nil {
 		flags()
 	}
@@ -667,8 +705,12 @@ func (e *Engine) loop(ctx context.Context) {
 
 	for {
 		e.mu.Lock()
-		if e.cfg.FPS != fps {
-			fps = e.cfg.FPS
+		want := e.cfg.FPS
+		if e.lowLoad.Load() {
+			want = min(want, LowFPS)
+		}
+		if want != fps {
+			fps = want
 			if ticker != nil {
 				ticker.Stop()
 			}
@@ -820,6 +862,25 @@ func (e *Engine) loop(ctx context.Context) {
 			frame := d.frame
 			if calib.device == d.dev.ID() {
 				frame = calibrationFrame(d, calib)
+			}
+			if calib.device == d.dev.ID() {
+				d.heldDirty = true // the device shows a calibration picture
+			}
+			if e.lowLoad.Load() && calib.device != d.dev.ID() {
+				if h, ok := d.dev.(HoldsInLowLoad); ok && h.HoldInLowLoad() {
+					key := holdKey{gen: e.gen.Load(), paused: paused}
+					if d.held && d.heldKey == key {
+						continue // nothing changed: the device keeps its last colors
+					}
+					first := !d.held
+					d.held, d.heldKey = true, key
+					if first && d.lit && !paused && !d.heldDirty {
+						continue // the game starts: what the device shows now stays
+					}
+					d.heldDirty = false
+				}
+			} else {
+				d.held = false
 			}
 			e.submitFrame(d, frame)
 			d.lit = !paused

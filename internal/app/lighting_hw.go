@@ -223,6 +223,12 @@ type namedDevice struct{ leds.Device }
 
 func (d *namedDevice) Name() string { return cleanDeviceText(d.Device.Name()) }
 
+// HoldInLowLoad passes the device's answer on (see leds.HoldsInLowLoad).
+func (d *namedDevice) HoldInLowLoad() bool {
+	h, ok := d.Device.(leds.HoldsInLowLoad)
+	return ok && h.HoldInLowLoad()
+}
+
 // cleanNames applies that to all devices of a backend.
 type cleanNames struct{ inner leds.Backend }
 

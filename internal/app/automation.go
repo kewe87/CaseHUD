@@ -280,6 +280,7 @@ func (e *Engine) automate(now time.Time) {
 	} else {
 		g = e.Gaming(now)
 	}
+	e.setGameLoad(g.Active)
 	e.mu.Lock()
 	e.rot.gamingNow = g.Active
 	a := e.cfg.Automation

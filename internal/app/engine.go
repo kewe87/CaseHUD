@@ -100,6 +100,7 @@ type Engine struct {
 	autoMu     sync.Mutex                   // one automate at a time (the rotation loop; tests also call it directly); taken before mu
 	awCfgMu    sync.Mutex                   // same for the AWTRIX device list
 	gamingFn   func(time.Time) GamingStatus // tests: replaces Gaming for the automation
+	gameLoad   atomic.Bool                  // a game runs: displays and lighting go easy (see gameload.go)
 	gamingHint gamingHint                   // external "a game is running" report (under mu)
 	light      lightingState                // LED engine (lighting.go)
 	library    libraryState                 // component/preset library (library.go)
@@ -165,6 +166,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startCooling()
 	go e.watchCoolingAlarms(e.ctx)
 	go e.watchHalt(e.ctx)
+	go e.watchSensorGaming(e.ctx)
 	e.aw = awtrixState{status: map[string]string{}, info: map[string]awtrixInfo{}, pushed: map[string]map[string]pushed{}}
 	e.awWake = make(chan struct{}, 1)
 	go e.runAwtrix(e.ctx)
@@ -1375,6 +1377,9 @@ func (w *worker) run(ctx context.Context, c PanelConfig) {
 			t0 := time.Now()
 			w.show(out)
 			wait = max(0, wait-time.Since(t0))
+		}
+		if trans.old == nil && !w.identifying() {
+			wait = w.e.gameWait(wait) // a transition and the identify number keep their pace
 		}
 		if pending != nil {
 			wait = min(wait, max(0, time.Until(pending.at)))

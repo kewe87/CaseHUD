@@ -328,3 +328,40 @@ func TestTheViewSaysWhenOnlyADisplaySourceDelivers(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestSlowSensorTypesMayBeOlderButCoolingSensorsMayNot(t *testing.T) {
+	for key, want := range map[string]time.Duration{
+		"/lpc/nct6701d/0/temperature/1":    sensorMaxAge,
+		"/gpunvidia/0/temperature/0":       sensorMaxAge,
+		"/intelcpu/0/temperature/0":        sensorMaxAge,
+		"/memory/dimm/0/temperature/0":     sensorMaxAgeSlow,
+		"/ram/load/0":                      sensorMaxAgeSlow,
+		"/psu/0/temperature/0":             sensorMaxAgeSlow,
+		"/nvme/0/temperature/0":            sensorMaxAgeStorage,
+		"/ata/1/temperature/0":             sensorMaxAgeStorage,
+		"/lpc/nct6701d/0/fan/1":            sensorMaxAge,
+		"/aqua/0/pump":                     sensorMaxAge,
+		"":                                 sensorMaxAge,
+		"/lpc/nct6701d/0/temperature/nvme": sensorMaxAge,
+	} {
+		if got := maxAgeOf(key); got != want {
+			t.Errorf("%q: %v, want %v", key, got, want)
+		}
+	}
+	if sensorMaxAgeSlow < 30*time.Second || sensorMaxAgeStorage < 120*time.Second {
+		t.Fatal("the limits are below the slowest rate of the service")
+	}
+	c := newClock()
+	w := &freshWatch{now: c.now}
+	rs := []metrics.Reading{
+		{Key: "/lpc/x/0/temperature/0", Value: 40, Age: 25 * time.Second, AgeKnown: true},
+		{Key: "/memory/dimm/0/temperature/0", Value: 40, Age: 25 * time.Second, AgeKnown: true},
+		{Key: "/nvme/0/temperature/0", Value: 40, Age: 100 * time.Second, AgeKnown: true},
+		{Key: "/nvme/1/temperature/0", Value: 40, Age: 200 * time.Second, AgeKnown: true},
+	}
+	w.observe(rs, nil)
+	got := w.filter(rs)
+	if len(got) != 2 || got[0].Key != rs[1].Key || got[1].Key != rs[2].Key {
+		t.Fatalf("kept %v", got)
+	}
+}

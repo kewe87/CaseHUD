@@ -67,9 +67,11 @@ namespace CaseHUD.Sensors.Cooling
         private readonly Func<string, bool> _allowed;
         private readonly RateLimiter _limiter;
         private readonly RateLimiter _shared;
+        private readonly GamingHint _gaming;
 
-        public CoolingConnection(ControlHolds holds, DenyLog denyLog, Func<string, bool> allowed, RateLimiter limiter = null, RateLimiter shared = null)
+        public CoolingConnection(ControlHolds holds, DenyLog denyLog, Func<string, bool> allowed, RateLimiter limiter = null, RateLimiter shared = null, GamingHint gaming = null)
         {
+            _gaming = gaming;
             _holds = holds;
             _denyLog = denyLog;
             _allowed = allowed;
@@ -81,7 +83,7 @@ namespace CaseHUD.Sensors.Cooling
         /// The always-on cooling pipe: same server class and ACL as the other pipes, shorter idle limit.
         /// clientAllowed decides by the client's process, which the ACL does not: it admits every interactive user.
         /// </summary>
-        public static SmbusBridgeHost CreateHost(ControlHolds holds, Func<string, bool> allowed, Action<string> log, Func<int, bool> clientAllowed)
+        public static SmbusBridgeHost CreateHost(ControlHolds holds, Func<string, bool> allowed, Action<string> log, Func<int, bool> clientAllowed, GamingHint gaming = null)
         {
             // The host and the server were written for the SMBus bridge and say so in their log lines.
             Action<string> own = line => log(line.Replace("SMBus bridge", "cooling pipe").Replace(SmbusBridgeHost.PipeName, PipeName));
@@ -89,7 +91,7 @@ namespace CaseHUD.Sensors.Cooling
             var shared = new RateLimiter(RequestsPerSecond * 2);
             return new SmbusBridgeHost(
                 () => true,
-                () => new NamedPipeBridgeServer(PipeName, s => new CoolingConnection(holds, denyLog, allowed, null, shared).Serve(s), own, idleMs: SilentMs, sweepMs: SweepMs, clientAllowed: clientAllowed),
+                () => new NamedPipeBridgeServer(PipeName, s => new CoolingConnection(holds, denyLog, allowed, null, shared, gaming).Serve(s), own, idleMs: SilentMs, sweepMs: SweepMs, clientAllowed: clientAllowed),
                 own);
         }
 
@@ -121,7 +123,12 @@ namespace CaseHUD.Sensors.Cooling
             else
             {
                 Dictionary<string, object> root = BridgeProtocol.ParseRoot(body, out reason);
-                if (root != null) reason = Parse(root, out key, out percent);
+                if (root != null)
+                {
+                    object kind;
+                    if (root.TryGetValue("type", out kind) && kind as string == "gaming") return HandleGaming(root);
+                    reason = Parse(root, out key, out percent);
+                }
             }
             if (reason != null)
             {
@@ -135,6 +142,25 @@ namespace CaseHUD.Sensors.Cooling
             }
             if (_shared != null && !_shared.Allow()) return BridgeProtocol.Error("timeout");
             return _holds.Hold(this, key, percent) ? BridgeProtocol.Ok(new byte[0]) : BridgeProtocol.Error("io");
+        }
+
+        /// <summary>
+        /// {"v":1,"type":"gaming","active":true|false}: a game runs (or no longer). Only a lease for the
+        /// reading rate of slow hardware; it holds nothing and writes nothing.
+        /// </summary>
+        private byte[] HandleGaming(Dictionary<string, object> root)
+        {
+            object o;
+            bool valid = root.Count == 3 && root.TryGetValue("v", out o) && o is int && (int)o == 1 &&
+                         root.TryGetValue("active", out o) && o is bool;
+            if (!valid)
+            {
+                _denyLog.Denied("cooling pipe: gaming notice not valid");
+                return BridgeProtocol.Error("denied");
+            }
+            if (_shared != null && !_shared.Allow()) return BridgeProtocol.Error("timeout");
+            _gaming?.Set((bool)root["active"]);
+            return BridgeProtocol.Ok(new byte[0]);
         }
 
         private static string Parse(Dictionary<string, object> root, out string key, out int percent)

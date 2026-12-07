@@ -338,6 +338,7 @@ func (e *Engine) startLightEngine(cfg leds.Config, tl bool) {
 		opt.ProcessRunning = demoProcessRunning
 	}
 	eng := leds.New(cfg, opt)
+	eng.SetLowLoad(e.gameLoad.Load())
 	eng.OnConfigChange(func(leds.Config) { l.markDirty(); e.ringBootPoke() })
 	eng.SetPaused(l.paused.Load())
 	errText := ""
@@ -351,6 +352,7 @@ func (e *Engine) startLightEngine(cfg leds.Config, tl bool) {
 	l.eng, l.tap = eng, tap
 	l.engPtr.Store(eng)
 	l.mu.Unlock()
+	eng.SetLowLoad(e.gameLoad.Load()) // a game that started meanwhile
 	e.applyDefaultLayouts(eng)
 	eng.SetPaused(l.paused.Load()) // a sleep request that came in meanwhile
 	e.syncTLPorts()
