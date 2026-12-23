@@ -84,7 +84,7 @@ type v1PairAccepted struct {
 type v1TokenInfo struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
-	Scope string `json:"scope"` // read or control
+	Scope string `json:"scope"` // read, control or faces
 	// System: the program may also quit and update CaseHUD (separate from scope).
 	System    bool   `json:"system"`
 	Kind      string `json:"kind"`

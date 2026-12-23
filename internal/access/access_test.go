@@ -462,6 +462,197 @@ func TestWaitingRequestsAreListedAndCancelled(t *testing.T) {
 	}
 }
 
+func TestFacesScope(t *testing.T) {
+	all := []Scope{Read, Control, Faces}
+	allowed := map[[2]Scope]bool{
+		{Read, Read}:       true,
+		{Control, Read}:    true,
+		{Control, Control}: true,
+		{Control, Faces}:   true,
+		{Faces, Faces}:     true,
+	}
+	for _, have := range all {
+		for _, need := range all {
+			if got := have.Allows(need); got != allowed[[2]Scope{have, need}] {
+				t.Errorf("%s allows %s = %t", have, need, got)
+			}
+		}
+		if have.Allows("") || have.Allows("x") || have.Allows(SystemRight) {
+			t.Errorf("%s allows an unknown scope", have)
+		}
+	}
+	if Scope("").Allows(Faces) || Scope("x").Allows(Faces) {
+		t.Error("an unknown scope allows faces")
+	}
+}
+
+// The faces right never comes with the system right, however it is obtained.
+func TestFacesNeverHasSystem(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "access.json")
+	m, c := newTest(t, path)
+	req, err := m.Pair("Launcher", Faces, API, true)
+	if err != nil || req.System {
+		t.Fatalf("request: %+v %v", req, err)
+	}
+	if err := m.Decide(req.ID, true, Faces, true, true); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := m.Poll(req.ID)
+	if r.Scope != Faces || r.System {
+		t.Fatalf("approved: %+v", r)
+	}
+	if err := m.SetSystem(req.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.List()[0]; got.System {
+		t.Fatalf("set later: %+v", got)
+	}
+	id, _, err := m.Mint("Minted", Faces, true, API, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A client with control and system that is cut down to faces loses system.
+	c.t = c.t.Add(time.Minute)
+	full, _, err := m.Mint("Full", Control, true, API, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetScope(full, Faces); err != nil {
+		t.Fatal(err)
+	}
+	for _, cl := range m.List() {
+		if cl.System || cl.Scope != Faces {
+			t.Errorf("%s: %+v", cl.Name, cl)
+		}
+	}
+	// Faces survives a restart.
+	m2, _ := Open(path, writeFile)
+	if l := m2.List(); len(l) != 3 || l[0].Scope != Faces {
+		t.Fatalf("after reload: %+v (minted %s)", l, id)
+	}
+}
+
+// Faces is a right of the API interface only.
+func TestFacesOnlyForTheAPI(t *testing.T) {
+	m, c := newTest(t, "")
+	if _, err := m.Pair("AI", Faces, MCP, false); !errors.Is(err, ErrFacesMCP) {
+		t.Errorf("pair: %v", err)
+	}
+	c.t = c.t.Add(time.Minute)
+	req, err := m.Pair("AI", Control, MCP, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Decide(req.ID, true, Faces, false, false); !errors.Is(err, ErrFacesMCP) {
+		t.Errorf("decide: %v", err)
+	}
+	if len(m.Pending()) != 1 {
+		t.Error("the refused decision closed the request")
+	}
+	if _, _, err := m.Mint("AI 2", Faces, false, MCP, false); !errors.Is(err, ErrFacesMCP) {
+		t.Errorf("mint: %v", err)
+	}
+	if _, _, err := m.MintApp("cursor", "MCP (Cursor)", Faces, false, MCP, false); !errors.Is(err, ErrFacesMCP) {
+		t.Errorf("mint app: %v", err)
+	}
+	id, _, err := m.Mint("AI 3", Control, false, MCP, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetScope(id, Faces); !errors.Is(err, ErrFacesMCP) {
+		t.Errorf("set scope: %v", err)
+	}
+	if l := m.List(); len(l) != 1 || l[0].Scope != Control {
+		t.Fatalf("%+v", l)
+	}
+
+	// A stored MCP client with faces is not taken over.
+	path := filepath.Join(t.TempDir(), "access.json")
+	h := sha256.Sum256([]byte("tok"))
+	body := `{"version":1,"clients":[{"id":"a","name":"AI","scope":"faces","interface":"mcp","hash":"` + hex.EncodeToString(h[:]) + `"}]}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m2, err := Open(path, writeFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m2.Authenticate("tok"); ok || len(m2.List()) != 0 {
+		t.Error("an MCP client with faces was loaded")
+	}
+}
+
+// Faces is not "less" than read: the user can only give faces to a program that
+// asked for it or for control, and nothing but faces to one that asked for it.
+func TestFacesAndTheScopeAskedFor(t *testing.T) {
+	for _, tc := range []struct {
+		asked, given Scope
+		ok           bool
+	}{
+		{Faces, Faces, true},
+		{Faces, Read, false},
+		{Faces, Control, false},
+		{Control, Faces, true},
+		{Read, Faces, false},
+	} {
+		m, _ := newTest(t, "")
+		req, err := m.Pair("P", tc.asked, API, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = m.Decide(req.ID, true, tc.given, false, false)
+		if tc.ok && err != nil || !tc.ok && !errors.Is(err, ErrNotAsked) {
+			t.Errorf("asked %s, given %s: %v", tc.asked, tc.given, err)
+		}
+	}
+	// Refusing needs no scope.
+	m, _ := newTest(t, "")
+	req, _ := m.Pair("P", Faces, API, false)
+	if err := m.Decide(req.ID, false, "", false, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A program that may no longer read loses its open streams.
+func TestLosingReadEndsStreams(t *testing.T) {
+	m, _ := newTest(t, "")
+	id, tok, err := m.Mint("P", Control, false, API, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := func(c <-chan struct{}) bool {
+		select {
+		case <-c:
+			return true
+		default:
+			return false
+		}
+	}
+	first, _ := m.Authenticate(tok)
+	if err := m.SetScope(id, Read); err != nil {
+		t.Fatal(err)
+	}
+	if closed(first.Gone) {
+		t.Fatal("control to read ended the streams")
+	}
+	if err := m.SetScope(id, Faces); err != nil {
+		t.Fatal(err)
+	}
+	if !closed(first.Gone) {
+		t.Fatal("the streams of a faces-only program stay open")
+	}
+	second, _ := m.Authenticate(tok)
+	if closed(second.Gone) {
+		t.Fatal("the program counts as revoked")
+	}
+	if err := m.Revoke(id); err != nil {
+		t.Fatal(err)
+	}
+	if !closed(second.Gone) {
+		t.Fatal("revoke did not end the new streams")
+	}
+}
+
 func TestAppIDIsStored(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "access.json")
 	m, _ := newTest(t, path)

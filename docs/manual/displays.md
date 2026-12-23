@@ -85,6 +85,18 @@ The Universal Screen 8.8" (1920×480) can be split into cells. Each cell is a vi
 
 Own layouts: **Designs → Layouts → New layout**. Changes to a layout apply to every display using it. If a layout is deleted, the displays keep the cells as a custom layout.
 
+## Game faces
+
+A game or launcher can use the [API](api-mcp.md) to put a temporary picture of its own, a face, on your displays and send values for it. Your display settings stay as they are; when the face ends, the normal content is back.
+
+- **Allowing:** for a program that only asks for faces you choose **Faces only** or **Deny** in the access request. For a program with **Control**, CaseHUD asks in the window at its first face: **Allow** or **Deny**.
+- **Remember:** only access granted with **Remember** stays after a restart, together with your decision.
+- **Choosing displays:** **Settings → Access**, the switch **Game-Faces** at the program and the displays below it. Bar displays are preselected. With none chosen the switch goes off. A display set to **Off** shows no face.
+- **Hiding:** the display card shows "Face from …". In the side panel, **Hide** hides the face until the program ends it and registers it again.
+- **Cooling alarm:** a cooling alarm takes the face off; afterwards it returns by itself while the program keeps sending.
+
+Nothing of a face itself is stored, only your decision.
+
 ## Pixel clocks
 
 At the end of the **Displays** tab: group **Pixel clocks**. CaseHUD shows CPU, GPU, coolant (if present) or FPS as apps on AWTRIX clocks in the network. Supported: Ulanzi TC001 (AWTRIX 3 or AWTRIX NG) and TC002 (AWTRIX NG). The model is detected; icons and font are adjusted. The apps are removed when CaseHUD exits.

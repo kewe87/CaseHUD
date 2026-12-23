@@ -702,6 +702,10 @@ func CheckAPICall(method, rawPath string) (string, string, error) {
 
 // --- api_spec ---
 
+// facesRefused is what api_spec says instead of describing the faces routes: the
+// server refuses them to a token of the MCP interface.
+const facesRefused = "The faces routes (/api/v1/faces...) are refused through MCP (403 not_for_mcp): games and launchers show faces through the API. api_call cannot use them."
+
 // specView renders the OpenAPI document for the model: a compact list, or the
 // operations of one path with the schemas written out.
 func specView(doc map[string]any, path, method string) string {
@@ -716,7 +720,12 @@ func specView(doc map[string]any, path, method string) string {
 			keys = append(keys, p)
 		}
 		sort.Strings(keys)
+		refused := false
 		for _, p := range keys {
+			if isFacesPath(p) {
+				refused = true
+				continue
+			}
 			item, _ := paths[p].(map[string]any)
 			for _, m := range []string{"get", "put", "post", "patch", "delete"} {
 				op, ok := item[m].(map[string]any)
@@ -726,10 +735,16 @@ func specView(doc map[string]any, path, method string) string {
 				fmt.Fprintf(&b, "%-6s %s  [%v]  %v\n", strings.ToUpper(m), p, op["x-scope"], op["summary"])
 			}
 		}
+		if refused {
+			b.WriteString("\n" + facesRefused + "\n")
+		}
 		return b.String()
 	}
 	if !strings.HasPrefix(path, "/api/v1") {
 		path = "/api/v1/" + strings.TrimPrefix(path, "/")
+	}
+	if isFacesPath(path) {
+		return facesRefused
 	}
 	item, ok := paths[path].(map[string]any)
 	if !ok {
@@ -749,6 +764,11 @@ func specView(doc map[string]any, path, method string) string {
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
 	return path + "\n" + string(b)
+}
+
+// isFacesPath names the routes of the faces.
+func isFacesPath(path string) bool {
+	return path == "/api/v1/faces" || strings.HasPrefix(path, "/api/v1/faces/")
 }
 
 // inlineRefs replaces {"$ref": "#/components/schemas/X"} by the schema, to a

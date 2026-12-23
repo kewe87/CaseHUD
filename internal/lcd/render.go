@@ -177,7 +177,7 @@ func (r *Renderer) Sample(p metrics.Provider) {
 	p = clockSource{p, r.Now}
 	for _, w := range r.L.Widgets {
 		for _, src := range []string{w.Source, w.SubSource} {
-			if src == "" {
+			if src == "" || w.Type == "text" { // a text reading has no number to graph
 				continue
 			}
 			if rd, ok := metrics.Eval(p, src); ok {
@@ -274,7 +274,14 @@ func (r *Renderer) draw(p metrics.Provider, l Layout, ss float64) *image.RGBA {
 		case "graph":
 			r.graph(img, w, rect, p)
 		case "text":
-			r.text(img, w, rect, w.Text)
+			s := w.Text
+			if w.Source != "" {
+				// A text reading replaces the fixed text.
+				if rd, ok := metrics.Eval(p, w.Source); ok && rd.Text != "" {
+					s = rd.Text
+				}
+			}
+			r.text(img, w, rect, s)
 		case "clock":
 			layout := w.Text
 			if layout == "" {
@@ -494,7 +501,11 @@ func (r *Renderer) fraction(w Widget, v float64) float64 {
 	if max == w.Min {
 		return 0
 	}
-	return clamp01((v - w.Min) / (max - w.Min))
+	f := (v - w.Min) / (max - w.Min)
+	if math.IsNaN(f) { // odd readings or a range too wide for a float
+		return 0
+	}
+	return clamp01(f)
 }
 
 func (r *Renderer) gauge(img *image.RGBA, w Widget, rect image.Rectangle, p metrics.Provider) {

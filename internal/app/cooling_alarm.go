@@ -128,9 +128,9 @@ var coolingAlarmGerman = map[string]string{
 	coolingAlarmPumpUnknown:  "Drehzahl von {n} nicht lesbar. Pumpenbetrieb nicht prüfbar.",
 	coolingAlarmStale:        "Lüfterregelung reagiert nicht. Lüfter behalten den letzten Wert.",
 	coolingAlarmConfig:       "Lüfterregelung inaktiv: Einstellungen konnten nicht geladen werden.",
-	coolingBlockedProgram:    "{p} läuft, keine Regelung durch CaseHUD. Lüfter mindestens auf sicherer Drehzahl, bis {p} übernimmt oder beendet wird.",
-	coolingBlockedCheck:      "Keine Regelung: Prüfung auf andere Lüfterprogramme nicht möglich.",
-	coolingBlockedDisclaimer: "Keine Regelung, bis der Haftungshinweis bestätigt ist.",
+	coolingBlockedProgram:    "{p} läuft. Keine Ausgabe an Lüfter; CaseHUD übernimmt nach Beenden des Programms.",
+	coolingBlockedCheck:      "Keine Ausgabe an Lüfter: Prüfung auf andere Lüfterprogramme nicht möglich.",
+	coolingBlockedDisclaimer: "Keine Ausgabe an Lüfter. CaseHUD öffnen und den Haftungsausschluss bestätigen.",
 	coolingAlarmDevice:       "Lüfter-Controller nicht erreichbar. {n} und weitere Lüfter werden nicht geregelt.",
 	coolingAlarmWrite:        "{n} nimmt keine Drehzahl an.",
 	coolingAlarmSensor:       "Sensor für {n} fehlt oder liefert keine neuen Werte. Lüfter auf sicherer Drehzahl.",
@@ -146,9 +146,9 @@ var coolingAlarmEnglish = map[string]string{
 	coolingAlarmPumpUnknown:  "Speed of {n} not readable. Pump operation cannot be verified.",
 	coolingAlarmStale:        "Fan control not responding. Fans keep their last value.",
 	coolingAlarmConfig:       "Fan control inactive: settings could not be loaded.",
-	coolingBlockedProgram:    "{p} is running, CaseHUD is not controlling. Fans stay at safe speed or above until {p} takes over or exits.",
-	coolingBlockedCheck:      "No control: check for other fan programs not possible.",
-	coolingBlockedDisclaimer: "No control until the disclaimer is confirmed.",
+	coolingBlockedProgram:    "{p} is running. No output to fans; CaseHUD takes over once the program has exited.",
+	coolingBlockedCheck:      "No output to fans: check for other fan programs not possible.",
+	coolingBlockedDisclaimer: "No output to fans. Open CaseHUD and accept the disclaimer.",
 	coolingAlarmDevice:       "Fan controller not reachable. {n} and other fans are not controlled.",
 	coolingAlarmWrite:        "{n} does not accept a speed.",
 	coolingAlarmSensor:       "Sensor for {n} missing or not delivering new values. Fans at safe speed.",
@@ -208,6 +208,18 @@ func (e *Engine) currentCoolingAlarm() *CoolingAlarm {
 		}
 	}
 	return e.CoolingView().Alarm
+}
+
+// coolingHidesFaces tells whether the cooling has something wrong that a face on
+// a display must give way to: any alarm but the note that the safety copy of the
+// settings is in use. It reads the running state only, no file and no device
+// list, and finds the alarm by the same rule as the view.
+func (e *Engine) coolingHidesFaces() bool {
+	if !e.coolingOn() {
+		return false
+	}
+	a := e.coolingDescribe(e.coolingSnapshot(), false).Alarm
+	return a != nil && a.Kind != coolingAlarmConfigCopy
 }
 
 // watchCoolingAlarms tells of alarms for as long as the engine runs, whichever

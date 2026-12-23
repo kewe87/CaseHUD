@@ -42,7 +42,7 @@ func (e userError) Error() string { return string(e) }
 
 // Texts of the errors a model is told. The first one is what the user has to do.
 const (
-	msgConfirm = "Bitte in CaseHUD den Zugriff bestätigen (Fenster „Zugriff erlauben“, Einstellungen > Zugriffe). Danach das Werkzeug erneut aufrufen. / Ask the user to confirm access in CaseHUD (window \"Allow access\", Settings > Access), then call the tool again."
+	msgConfirm = "Bitte in CaseHUD den Zugriff bestätigen (Fenster „Zugriff erlauben“, Einstellungen > Zugänge). Danach das Werkzeug erneut aufrufen. / Ask the user to confirm access in CaseHUD (window \"Allow access\", Settings > Access), then call the tool again."
 	msgDenied  = "Der Zugriff wurde in CaseHUD abgelehnt. Der Benutzer kann ihn beim nächsten Aufruf erneut erlauben. / Access was denied in CaseHUD. The user can allow it again at the next call."
 	msgRevoked = "Der Zugriff wurde in CaseHUD entzogen. Dieser MCP-Server fragt nicht von selbst neu an: den Benutzer bitten, die KI-App bzw. den MCP-Server neu zu starten, dann erscheint die Anfrage erneut. / Access was taken away in CaseHUD. This MCP server does not ask again by itself: ask the user to restart the AI app or MCP server, which asks for access again."
 	msgMCPOff  = "The MCP interface is turned off in CaseHUD. Ask the user to enable it under Settings (expert mode) > Interfaces > \"MCP interface for AI assistants\"."
@@ -50,11 +50,16 @@ const (
 
 // Texts for a missing right. They name the place where the user grants it.
 const (
-	msgNoControl = "insufficient_scope: Dieser MCP-Zugang darf nur lesen. Den Benutzer bitten, in CaseHUD unter Einstellungen > Zugriffe bei diesem Programm „Rechte ändern“ und „Steuern“ zu erlauben. / " +
+	msgNoControl = "insufficient_scope: Dieser MCP-Zugang darf nur lesen. Den Benutzer bitten, in CaseHUD unter Einstellungen > Zugänge bei diesem Programm „Rechte ändern“ und „Steuern“ zu erlauben. / " +
 		"This MCP connection is read-only. Ask the user to allow Control for it in CaseHUD > Settings > Access (Change rights)."
-	msgNoSystem = "insufficient_scope: Dafür fehlt das Recht „System“ (Beenden, Updates). Es ist über MCP nicht vorgesehen; der Benutzer kann es in CaseHUD unter Einstellungen > Zugriffe erteilen. / " +
+	msgNoSystem = "insufficient_scope: Dafür fehlt das Recht „System“ (Beenden, Updates). Es ist über MCP nicht vorgesehen; der Benutzer kann es in CaseHUD unter Einstellungen > Zugänge erteilen. / " +
 		"This needs the System right (quit, update), which MCP does not use. The user can grant it in CaseHUD > Settings > Access."
 )
+
+// FacesNotForMCP is the message CaseHUD refuses the faces routes with (code
+// not_for_mcp). The server answers with this constant, so the tools can tell it
+// from the refusals that point to the window.
+const FacesNotForMCP = "faces are not available through MCP; a game or launcher shows them through the API"
 
 // ErrAreaOff is the answer of a tool that would change the displays while that
 // area is switched off.
@@ -317,6 +322,9 @@ func (a *API) refused(code int, body []byte) error {
 	case "revoked":
 		return userError(msgRevoked)
 	case "not_for_mcp":
+		if e.Error.Message == FacesNotForMCP { // not from the window either
+			return userError("not_for_mcp: " + e.Error.Message + ". / Faces zeigen Spiele und Launcher über die API, nicht über MCP.")
+		}
 		return userError("not_for_mcp: " + e.Error.Message + ". This is only possible in the CaseHUD window. / Das ist nur im CaseHUD-Fenster möglich.")
 	case "insufficient_scope":
 		if strings.Contains(e.Error.Message, "system right") {

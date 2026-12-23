@@ -12,6 +12,7 @@ Bitte **nicht** als öffentliches Issue, sondern vertraulich über das Formular:
 
 | Version | Unterstützt |
 |---|---|
+| 1.3.x | ja |
 | 1.2.x | ja |
 | 1.0.x | ja |
 
@@ -90,6 +91,7 @@ Please do **not** open a public issue. Use the private form instead:
 
 | Version | Supported |
 |---|---|
+| 1.3.x | yes |
 | 1.2.x | yes |
 | 1.0.x | yes |
 

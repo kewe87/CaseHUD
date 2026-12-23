@@ -31,6 +31,7 @@ type specOp struct {
 	Optional     bool   // the body may be left out
 	RawBody      string // a body that is not the Go type: the schema as JSON
 	Responses    []specResp
+	NoNotFound   bool // an id in the path that never leads to 404
 }
 
 type specParam struct {
@@ -88,6 +89,13 @@ func opOKHdr(status int, d string, v any, hdr map[string]string) specOpt {
 func opNone(status int, d string) specOpt {
 	return func(o *specOp) { o.Responses = append(o.Responses, specResp{Status: status, Desc: d}) }
 }
+
+// opFail describes an error answer in words of its own.
+func opFail(status int, d string) specOpt { return opOK(status, d, apiError{}) }
+
+// opNoNotFound: the id in the path names what is made or ended, so no 404.
+func opNoNotFound() specOpt { return func(o *specOp) { o.NoNotFound = true } }
+
 func opPNG(d string) specOpt {
 	return func(o *specOp) {
 		o.Responses = append(o.Responses, specResp{Status: 200, Desc: d, Media: "image/png", Raw: `{"type":"string","format":"binary"}`})
@@ -340,8 +348,8 @@ func buildOpenAPI(ops []specOp, version string) (map[string]any, error) {
 			"description": "The stable HTTP API of CaseHUD for other programs, on 127.0.0.1 only. " +
 				"Every request needs an X-Token header; a program gets its token through POST /pair, " +
 				"which the user answers in the CaseHUD window. Routes with scope read only read; " +
-				"routes with scope control change state; routes with scope system (quit, update, open the window) need that right as well, which is separate from control and only exists together with it. " +
-				"A token of the MCP interface never reaches the system routes, the event stream or DELETE /token (403 not_for_mcp), whatever its rights. " +
+				"routes with scope control change state; routes with scope faces show a program's own faces and are included in control, not in read; a token with scope faces reaches them and GET and DELETE /token, nothing else; routes with scope system (quit, update, open the window) need that right as well, which is separate from control and only exists together with it. " +
+				"A token of the MCP interface never reaches the system routes, the faces routes, the event stream or DELETE /token (403 not_for_mcp), whatever its rights. " +
 				"Errors are {\"error\":{\"code\",\"message\"}}. " +
 				"The routes of the CaseHUD window (/api/...) answer to the window's token only and are not part of this API; two contracts are listed under x-window-routes.",
 			"x-window-routes": map[string]any{

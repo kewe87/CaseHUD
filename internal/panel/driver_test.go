@@ -1,8 +1,12 @@
 package panel
 
 import (
+	"errors"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/kewe87/casehud/internal/winusb"
 )
 
 func TestBuiltInDriversRegistered(t *testing.T) {
@@ -63,8 +67,31 @@ func TestBuiltInDriversRegistered(t *testing.T) {
 	}
 }
 
+// No test opens a real 8.8" style display, not even through a reconnect;
+// tests that need a device replace this.
+func TestMain(m *testing.M) {
+	us88Open = func(winusb.Info) (winusb.Device, error) { return nil, errors.New("no real display in tests") }
+	os.Exit(m.Run())
+}
+
+// isolateDrivers empties the driver registry for one test: Discover and
+// Fingerprint then only see what the test registers, never real hardware.
+func isolateDrivers(t *testing.T) {
+	t.Helper()
+	regMu.Lock()
+	oldDrivers, oldOpts := drivers, opts
+	drivers, opts = nil, Options{}
+	regMu.Unlock()
+	t.Cleanup(func() {
+		regMu.Lock()
+		drivers, opts = oldDrivers, oldOpts
+		regMu.Unlock()
+	})
+}
+
 // With a test driver we can see exactly when discovery runs a driver.
 func TestExperimentalGate(t *testing.T) {
+	isolateDrivers(t)
 	calls := map[string]int{}
 	mk := func(id string, exp bool) Driver {
 		return Driver{
@@ -76,7 +103,6 @@ func TestExperimentalGate(t *testing.T) {
 	}
 	Register(mk("t-stable", false))
 	Register(mk("t-exp", true))
-	t.Cleanup(func() { SetOptions(Options{}) })
 
 	fp := func() string { s, _ := Fingerprint(); return s }
 
@@ -123,6 +149,31 @@ func TestExperimentalGate(t *testing.T) {
 	o.Off["a"] = false
 	if !CurrentOptions().Off["a"] {
 		t.Fatal("options alias the caller's map")
+	}
+}
+
+// testPanel is a display that does nothing; discovery only has to pass it on.
+type testPanel struct{ Panel }
+
+func TestDiscoverKeepsPanelsAndReportsErrors(t *testing.T) {
+	isolateDrivers(t)
+	mk := func(id string, order int, ps []Panel, err error) Driver {
+		return Driver{
+			ID: id, Name: id, Kind: KindDisplay, Transport: TransportHID, Order: order,
+			Models:    []Model{{VendorID: 1, ProductID: uint16(order)}},
+			Enumerate: func() ([]string, error) { return nil, nil },
+			Discover:  func() ([]Panel, error) { return ps, err },
+		}
+	}
+	Register(mk("t-ok", 1, []Panel{testPanel{}}, nil))
+	Register(mk("t-busy", 2, nil, errors.New("busy")))
+
+	ps, err := Discover()
+	if len(ps) != 1 {
+		t.Fatalf("%d panels, want 1 (err %v)", len(ps), err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "t-busy") || !strings.Contains(err.Error(), "busy") {
+		t.Fatalf("error = %v, want driver id and cause", err)
 	}
 }
 

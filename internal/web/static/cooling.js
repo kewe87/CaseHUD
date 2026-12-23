@@ -5,8 +5,9 @@ Object.assign(STRINGS.de, {
   "tab.cooling": "Kühlung",
   "cool.sub": "Testbetrieb: Berechnung ohne Ausgabe an Lüfter oder Pumpe. Die bisherige Lüftersteuerung bleibt aktiv.",
   "cool.subLive": "Regelbetrieb nach Kurven. Bei Ausfall von CaseHUD übernimmt das Mainboard eine Pumpe an einem Mainboard-Anschluss.",
+  "cool.subPaused": "Regelung pausiert, die Kurven werden nicht ausgegeben.",
   "cool.blocked.program": "{p} läuft. Keine Ausgabe an Lüfter; CaseHUD übernimmt nach Beenden des Programms.",
-  "cool.blocked.disclaimer": "Keine Ausgabe an Lüfter, bis der Haftungshinweis bestätigt ist.",
+  "cool.blocked.disclaimer": "Keine Ausgabe an Lüfter. Den Haftungsausschluss bestätigen.",
   "cool.blocked.check": "Keine Ausgabe an Lüfter: Prüfung auf andere Lüfterprogramme nicht möglich.",
   "cool.hint": "Kabel von Anschluss zu Anschluss ziehen. Ein Klick auf ein Kabel trennt es, ein Klick auf einen Baustein zeigt seine Einstellungen.",
   "cool.colSensors": "Sensoren",
@@ -58,14 +59,15 @@ Object.assign(STRINGS.de, {
   "cool.heldValue": "gehalten {v}",
   "cool.cal.othersPreview": "Die übrigen Lüfter bleiben unverändert.",
   "cool.status.pending": "Gespeichert: Regelbetrieb, derzeit nicht wirksam",
+  "cool.status.paused": "Pausiert",
   "cool.watchOnly": "Nur überwacht",
   "cool.alarm.pump": "{n} läuft nicht, vermutlich defekt. Last reduzieren und Pumpe prüfen.",
   "cool.alarm.pumpUnknown": "Drehzahl von {n} nicht lesbar. Pumpenbetrieb nicht prüfbar.",
   "cool.alarm.stale": "Lüfterregelung reagiert nicht. Lüfter behalten den letzten Wert.",
   "cool.alarm.config": "Lüfterregelung inaktiv: Einstellungen konnten nicht geladen werden.",
-  "cool.alarm.program": "{p} läuft, keine Regelung durch CaseHUD. Lüfter mindestens auf sicherer Drehzahl, bis {p} übernimmt oder beendet wird.",
-  "cool.alarm.check": "Keine Regelung: Prüfung auf andere Lüfterprogramme nicht möglich.",
-  "cool.alarm.disclaimer": "Keine Regelung, bis der Haftungshinweis bestätigt ist.",
+  "cool.alarm.program": "{p} läuft. Keine Ausgabe an Lüfter; CaseHUD übernimmt nach Beenden des Programms.",
+  "cool.alarm.check": "Keine Ausgabe an Lüfter: Prüfung auf andere Lüfterprogramme nicht möglich.",
+  "cool.alarm.disclaimer": "Keine Ausgabe an Lüfter. Den Haftungsausschluss bestätigen.",
   "cool.alarm.device": "Lüfter-Controller nicht erreichbar. {n} und weitere Lüfter werden nicht geregelt.",
   "cool.alarm.write": "{n} nimmt keine Drehzahl an.",
   "cool.alarm.sensor": "Sensor für {n} fehlt oder liefert keine neuen Werte. Lüfter auf sicherer Drehzahl.",
@@ -102,7 +104,7 @@ Object.assign(STRINGS.de, {
   "cool.held": "Wird kalibriert",
   "cool.badfile": "Einstellungen nicht ladbar, keine Regelung: {e}",
   "cool.noFans": "Kein Lüfter-Controller gefunden.",
-  "cool.fansHeld": "Lüfterliste nach Bestätigung des Hinweises, sofern kein anderes Lüfterprogramm läuft.",
+  "cool.fansHeld": "Lüfterliste nach Bestätigung des Haftungsausschlusses, sofern kein anderes Lüfterprogramm läuft.",
   "cool.close": "Schließen",
   "cool.remove": "Entfernen",
   "cool.disconnect": "Trennen",
@@ -157,6 +159,7 @@ Object.assign(STRINGS.de, {
   "cool.pumpHint": "Mit Kurve oder manuellem Wert regelt CaseHUD die Pumpe, ohne beides bleibt sie beim Mainboard und wird nur überwacht. Bei Ende von CaseHUD oder laufendem anderem Lüfterprogramm regelt wieder das Mainboard. Eine Pumpe lässt sich nicht abschalten: Steht sie, ist sie defekt (Alarm), und alle Lüfter an Kurven wechseln auf ihre sichere Drehzahl.",
   "cool.pumpHintController": "Pumpe am Lüfter-Controller, folgt ihrer Kurve. Eine Pumpe lässt sich nicht abschalten: Steht sie, ist sie defekt (Alarm), und alle Lüfter an Kurven wechseln auf ihre sichere Drehzahl.",
   "cool.pumpDefect": "{n} läuft nicht, vermutlich defekt. Keine Kühlmittelzirkulation, alle Lüfter auf sicherer Drehzahl. Last reduzieren und Pumpe prüfen.",
+  "cool.pumpDefectBlocked": "{n} läuft nicht, vermutlich defekt. Keine Kühlmittelzirkulation. Last reduzieren und Pumpe prüfen.",
   "cool.speeds": "Kalibriert: {n} Punkte, {a}–{b} RPM",
   "cool.noSpeeds": "Noch nicht kalibriert.",
   "cool.cal.fan": "Lüfter kalibrieren",
@@ -215,7 +218,9 @@ Object.assign(STRINGS.de, {
   "cool.why.dirty": "Zuerst die Änderungen speichern.",
   "cool.why.noCurve": "Der Ausgang braucht eine Kurve oder einen manuellen Wert.",
   "cool.why.preview": "Nur im Regelbetrieb möglich (Einstellungen: CaseHUD regelt die Lüfter).",
-  "cool.why.blocked": "Ein anderes Lüfterprogramm ist zuständig.",
+  "cool.why.blocked.program": "Ein anderes Lüfterprogramm ist zuständig.",
+  "cool.why.blocked.disclaimer": "Der Haftungsausschluss ist nicht bestätigt.",
+  "cool.why.blocked.check": "Prüfung auf andere Lüfterprogramme nicht möglich.",
   "cool.why.notReleased": "Der Mainboard-Anschluss der Pumpe ist noch nicht freigegeben.",
   "cool.why.matching": "Der Abgleich der Pumpe läuft noch.",
   "cool.why.notMatched": "Der Abgleich der Pumpe ist fehlgeschlagen: Sensor und Anschluss gehören nicht zusammen.",
@@ -328,8 +333,9 @@ Object.assign(STRINGS.en, {
   "tab.cooling": "Cooling",
   "cool.sub": "Test mode: calculation only, no output to fans or pump. The current fan control stays active.",
   "cool.subLive": "Active control by curves. If CaseHUD fails, the mainboard takes over a pump connected to it.",
+  "cool.subPaused": "Control paused, the curves are not being applied.",
   "cool.blocked.program": "{p} is running. No output to fans; CaseHUD takes over once the program has exited.",
-  "cool.blocked.disclaimer": "No output to fans until the disclaimer is confirmed.",
+  "cool.blocked.disclaimer": "No output to fans. Accept the disclaimer.",
   "cool.blocked.check": "No output to fans: check for other fan programs not possible.",
   "cool.hint": "Pull cables from port to port. Clicking a cable cuts it, clicking a block shows its settings.",
   "cool.colSensors": "Sensors",
@@ -381,14 +387,15 @@ Object.assign(STRINGS.en, {
   "cool.heldValue": "held {v}",
   "cool.cal.othersPreview": "The other fans stay unchanged.",
   "cool.status.pending": "Saved: active control, not in effect at the moment",
+  "cool.status.paused": "Paused",
   "cool.watchOnly": "Watched only",
   "cool.alarm.pump": "{n} is not running, probably defective. Reduce load and check the pump.",
   "cool.alarm.pumpUnknown": "Speed of {n} not readable. Pump operation cannot be verified.",
   "cool.alarm.stale": "Fan control not responding. Fans keep their last value.",
   "cool.alarm.config": "Fan control inactive: settings could not be loaded.",
-  "cool.alarm.program": "{p} is running, CaseHUD is not controlling. Fans stay at safe speed or above until {p} takes over or exits.",
-  "cool.alarm.check": "No control: check for other fan programs not possible.",
-  "cool.alarm.disclaimer": "No control until the disclaimer is confirmed.",
+  "cool.alarm.program": "{p} is running. No output to fans; CaseHUD takes over once the program has exited.",
+  "cool.alarm.check": "No output to fans: check for other fan programs not possible.",
+  "cool.alarm.disclaimer": "No output to fans. Accept the disclaimer.",
   "cool.alarm.device": "Fan controller not reachable. {n} and other fans are not controlled.",
   "cool.alarm.write": "{n} does not accept a speed.",
   "cool.alarm.sensor": "Sensor for {n} missing or not delivering new values. Fans at safe speed.",
@@ -425,7 +432,7 @@ Object.assign(STRINGS.en, {
   "cool.held": "Being calibrated",
   "cool.badfile": "Settings could not be loaded, no control: {e}",
   "cool.noFans": "No fan controller found.",
-  "cool.fansHeld": "Fan list appears after the disclaimer is confirmed and no other fan program is running.",
+  "cool.fansHeld": "Fan list appears after the disclaimer is accepted and no other fan program is running.",
   "cool.close": "Close",
   "cool.remove": "Remove",
   "cool.disconnect": "Disconnect",
@@ -480,6 +487,7 @@ Object.assign(STRINGS.en, {
   "cool.pumpHint": "With a curve or a manual value CaseHUD controls the pump; without either it stays with the mainboard and is only monitored. When CaseHUD exits or another fan program runs, the mainboard takes over again. A pump cannot be switched off: if it stops, it is defective (alarm), and all fans on curves go to their safe speed.",
   "cool.pumpHintController": "Pump on the fan controller, follows its curve. A pump cannot be switched off: if it stops, it is defective (alarm), and all fans on curves go to their safe speed.",
   "cool.pumpDefect": "{n} is not running, probably defective. No coolant circulation, all fans at safe speed. Reduce load and check the pump.",
+  "cool.pumpDefectBlocked": "{n} is not running, probably defective. No coolant circulation. Reduce load and check the pump.",
   "cool.speeds": "Calibrated: {n} points, {a}–{b} RPM",
   "cool.noSpeeds": "Not calibrated yet.",
   "cool.cal.fan": "Calibrate fan",
@@ -538,7 +546,9 @@ Object.assign(STRINGS.en, {
   "cool.why.dirty": "Save the changes first.",
   "cool.why.noCurve": "The output needs a curve or a manual value.",
   "cool.why.preview": "Only possible in active control (settings: CaseHUD controls the fans).",
-  "cool.why.blocked": "Another fan program is in charge.",
+  "cool.why.blocked.program": "Another fan program is in charge.",
+  "cool.why.blocked.disclaimer": "The disclaimer is not accepted.",
+  "cool.why.blocked.check": "Check for other fan programs not possible.",
   "cool.why.notReleased": "The pump's mainboard header is not released yet.",
   "cool.why.matching": "The pump check is still running.",
   "cool.why.notMatched": "The pump check failed: sensor and header do not belong together.",
@@ -1476,7 +1486,7 @@ function coolApplyLive() {
     if (temp === null) {
       part.readout.textContent = coolSources(c).length || coolNeeds(c).length ? t("cool.sensorGone") : "";
       if (part.mini) part.mini.mark.style.display = "none";
-    } else if (part.mini) {
+    } else if (part.mini && !(coolView && coolView.blocked)) {
       const value = coolCurveValue(c, temp);
       // The server's value (rise/fall limits, minimum) can differ from the raw curve value: say so.
       let held = "";
@@ -1490,6 +1500,7 @@ function coolApplyLive() {
       part.mini.mark.setAttribute("cy", part.mini.scale.y(value).toFixed(1));
     } else {
       part.readout.textContent = coolDeg(temp);
+      if (part.mini) part.mini.mark.style.display = "none";
     }
   }
   const live = !!(coolView && coolView.live);
@@ -1504,6 +1515,7 @@ function coolApplyLive() {
       const blockedHere = coolView && coolView.blocked;
       alarm = !!(s.pumpDown || s.emergency || s.sensorLost || s.stalled || s.writeFailed || (o.pump && s.rpm === null) || (s.deviceLost && !blockedHere));
       if ((s.notReleased || s.notMatched) && !s.pumpDown && !s.emergency) alarm = false;
+      if (blockedHere && o.pump && s.rpm === 0) alarm = true; // a standing pump is always an alarm
       if (s.pumpDown) text = t("cool.pumpDown");
       else if (s.emergency) text = t("cool.emergency");
       else if (s.sensorLost) text = t("cool.sensorLost");
@@ -1517,6 +1529,7 @@ function coolApplyLive() {
       else if (s.stalled) text = t("cool.stalled");
       else if (coolCalibrating(o)) text = t("cool.heldNow", { d: coolCalibrating(o).duty, r: coolCalibrating(o).rpm });
       else if (s.unregulated || (o.pump && !coolDriven(o))) text = `${t("cool.unregulated")}${s.rpm === null ? "" : " · " + s.rpm + " RPM"}`;
+      else if (blockedHere) text = s.rpm === null ? t("cool.status.paused") : s.rpm + " RPM";
       else if (o.manual) text = s.unguarded ? `${manualText()} · ${t("cool.unguarded")}` : manualText();
       else if (live && !o.pump && o.curve && s.duty === 0) text = t("cool.standing");
       else {
@@ -1539,7 +1552,8 @@ function coolApplyLive() {
     const duty = coolShownDuty(o, s);
     part.node.classList.toggle("cool-calibrating-node", !!coolCalibrating(o));
     part.bar.style.width = duty + "%";
-    const spin = duty <= 0 ? "" : duty < 35 ? "1" : duty < 70 ? "2" : "3";
+    // Blocked: the fans keep running on their last value, so the measured speed turns the rotor.
+    const spin = coolView && coolView.blocked ? (s && s.rpm > 0 ? "2" : "") : duty <= 0 ? "" : duty < 35 ? "1" : duty < 70 ? "2" : "3";
     if (part.node.dataset.spin !== spin) part.node.dataset.spin = spin;
   }
   coolApplyCables();
@@ -2148,6 +2162,7 @@ function coolMeasureReason(o) {
   if (!coolDriven(o)) return "noCurve";
   const s = coolOutputState(o);
   if (!s) return "dirty";
+  if (s.measureBlock === "blocked") return "blocked." + (coolView.blocked || "program");
   if (s.measureBlock) return s.measureBlock;
   if (o.pump && s.pumpDown) return "pumpDown";
   return "";
@@ -2692,7 +2707,7 @@ function coolCalibrating(o) {
 // What the output shows as its duty: the set one while it is calibrated, nothing
 // while the control does not act on it (pump not released or not matched).
 function coolShownDuty(o, s) {
-  if (!s) return 0;
+  if (!s || coolView.blocked) return 0; // blocked: nothing is sent
   const m = coolCalibrating(o);
   if (m) return m.duty;
   if (s.unregulated || (o.pump && !coolDriven(o))) return 0;
@@ -2803,13 +2818,17 @@ function renderCooling(view) {
   const started = outputs.some((o) => o.temp !== null || o.duty > 0 || o.sensorLost);
   const blocked = view.blocked ? t("cool.blocked." + view.blocked, { p: view.program || "" }) : "";
   const brokenPump = outputs.find((o) => o.pumpDown);
-  const defect = brokenPump ? t("cool.pumpDefect", { n: brokenPump.name || brokenPump.id }) : "";
+  // While blocked nothing is sent: no word about the fans' speed, and the reason stays with the defect.
+  const defect = !brokenPump ? "" : blocked ? `${t("cool.pumpDefectBlocked", { n: brokenPump.name || brokenPump.id })} ${blocked}`
+    : t("cool.pumpDefect", { n: brokenPump.name || brokenPump.id });
+  // The banner names the reason already: not twice. It comes late, until then the line says it.
+  const reason = view.alarm && view.alarm.kind === view.blocked ? "" : blocked;
   const srcHint = view.sensorsDisplayOnly ? t("cool.sensorSourceHint", { s: t("cool.src." + (view.sensorSource || "custom")) }) : "";
-  msg.hidden = !defect && !view.error && !blocked && !srcHint && (started || outputs.length === 0);
-  msg.textContent = defect || (view.error ? t("cool.badfile", { e: view.error }) : blocked || srcHint || t("cool.waiting"));
-  msg.classList.toggle("cool-alarm", !!defect || !!blocked || !!view.error || !!srcHint);
+  msg.hidden = !defect && !view.error && !reason && !srcHint && (started || outputs.length === 0);
+  msg.textContent = defect || (view.error ? t("cool.badfile", { e: view.error }) : reason || srcHint || t("cool.waiting"));
+  msg.classList.toggle("cool-alarm", !!defect || !!reason || !!view.error || !!srcHint);
   const regulating = outputs.some((o) => !o.pump) || (coolSetup?.config?.outputs || []).some((o) => o.pump && coolDriven(o));
-  $("#cool-sub").textContent = t(!view.live ? "cool.sub" : regulating ? "cool.subLive" : "cool.subIdle");
+  $("#cool-sub").textContent = t(!view.live ? "cool.sub" : view.blocked ? "cool.subPaused" : regulating ? "cool.subLive" : "cool.subIdle");
   const measuring = !!(view.measure && view.measure.running);
   coolUpdateModeChip();
   renderCoolingMeasure(view.measure);
@@ -2877,9 +2896,10 @@ function coolUpdateModeChip() {
   if (!chip || !coolSetup) return;
   const saved = coolSetup.savedMode === "live";
   const live = !!(coolView && coolView.live); // "active" only once the loop says so, not from the stored mode
-  chip.textContent = t(live ? "cool.status.live" : "cool.status.preview");
-  chip.classList.toggle("on", live);
-  chip.title = saved && !live ? t("cool.status.pending") : t("cool.status.where");
+  const paused = live && !!coolView.blocked; // the loop runs, but nothing is sent
+  chip.textContent = t(paused ? "cool.status.paused" : live ? "cool.status.live" : "cool.status.preview");
+  chip.classList.toggle("on", live && !paused);
+  chip.title = paused ? t("cool.blocked." + coolView.blocked, { p: coolView.program || "" }) : saved && !live ? t("cool.status.pending") : t("cool.status.where");
 }
 function coolSyncMode(mode) {
   coolStoredMode = mode || "";

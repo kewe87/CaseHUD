@@ -90,7 +90,8 @@ type Widget struct {
 	// ignored; its width is the size (0 = 1.2 x digit height, min. 44 px).
 	Inline string `json:"inline,omitempty"`
 
-	// text / clock: static text, or a Go time layout for clocks.
+	// text / clock: static text, or a Go time layout for clocks. A text widget
+	// with a Source shows that reading's text instead, if it has one.
 	Text string  `json:"text,omitempty"`
 	Size float64 `json:"size,omitempty"` // font size in px, 0 = auto
 }

@@ -80,6 +80,7 @@ type Server struct {
 	// ends). Set it before Serve.
 	AccessFile string
 	accOnce    sync.Once
+	accErr     error // the list at AccessFile could not be read
 	// AI finds and sets up AI apps (nil = not offered). DataDir is where the
 	// tokens handed to them are kept.
 	AI         *aiconnect.Env
@@ -105,6 +106,14 @@ type Server struct {
 	// for through the API then brings it back the same way.
 	NoTray bool
 	ln     net.Listener
+
+	// faceSeam is a seam for tests: it is called before (after = false) and
+	// after the engine call of a route that writes a face.
+	faceSeam func(after bool)
+	// faceReadWait is how long a face request and POST /pair wait for their body
+	// (0 = 10 s).
+	faceReadWait time.Duration
+	faceLoad     faceLoad
 
 	galleryOnce sync.Once
 	gallery     *community.Gallery
@@ -361,11 +370,18 @@ func (s *Server) unlessEnding(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// limitBody caps request bodies at 1 MiB (the media upload sets its own limit).
+// limitBody caps request bodies at 1 MiB (the media upload sets its own limit,
+// putting a face may send 6 MiB, its values only 64 KiB).
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil && !(r.Method == http.MethodPost && r.URL.Path == "/api/media") {
-			r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+			limit := int64(maxBodyBytes)
+			if isFacePut(r.Method, r.URL.Path) {
+				limit = maxFaceBody
+			} else if isFaceValues(r.Method, r.URL.Path) {
+				limit = maxValuesBody
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r)
 	})

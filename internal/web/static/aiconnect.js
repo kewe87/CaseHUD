@@ -288,9 +288,9 @@ async function aiToken() {
   ok.removeAttribute("aria-disabled");
   if (!go) return;
   try {
+    const asked = faceSaves;
     const res = await api("POST", "/api/access/tokens", { name: name.value.trim(), scope: rCtl.checked ? "control" : "read", system: rCtl.checked && sys.checked });
-    access = res.access;
-    renderAccess();
+    takeAccess(res.access, asked);
     ai.api = true;
     await aiInfo({ title: t("ai.tok.done.title", { name: name.value.trim() }), text: t("ai.tok.done.text"), extra: [
       aiCopyRow(t("ai.tok.addr"), res.address, "ai-tok-addr"),

@@ -191,30 +191,54 @@ func polyline(dst draw.Image, pts []image.Point, thickness float64, c color.Colo
 		r = r.Union(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))})
 	}
 	pad := int(thickness) + 2
-	r = r.Inset(-pad)
+	r = r.Inset(-pad).Intersect(dst.Bounds())
+	if r.Empty() {
+		return
+	}
 	half := thickness / 2
-	fillMask(dst, r, c, func(x, y float64) float64 {
-		best := math.MaxFloat64
-		for i := 1; i < len(pts); i++ {
-			ax, ay := float64(pts[i-1].X), float64(pts[i-1].Y)
-			bx, by := float64(pts[i].X), float64(pts[i].Y)
-			if x < math.Min(ax, bx)-half-1 || x > math.Max(ax, bx)+half+1 {
-				continue
+	mask := image.NewAlpha(r)
+	// Each segment only visits the pixels near it, so a long curve costs no
+	// more per pixel than a short one. A pixel takes the coverage of the
+	// nearest segment, which is the highest one.
+	reach := half + 1
+	far := (half + 0.6) * (half + 0.6) // squared distance with no coverage for sure
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		ax, ay, bx, by := float64(a.X), float64(a.Y), float64(b.X), float64(b.Y)
+		box := image.Rect(
+			int(math.Floor(math.Min(ax, bx)-reach)), int(math.Floor(math.Min(ay, by)-reach)),
+			int(math.Ceil(math.Max(ax, bx)+reach)), int(math.Ceil(math.Max(ay, by)+reach))).Intersect(r)
+		for y := box.Min.Y; y < box.Max.Y; y++ {
+			row := mask.Pix[mask.PixOffset(box.Min.X, y):][:box.Dx()]
+			for x := range row {
+				if row[x] == 255 {
+					continue
+				}
+				px, py := float64(box.Min.X+x)+0.5, float64(y)+0.5
+				dx, dy := segOffset(px, py, ax, ay, bx, by)
+				if dx*dx+dy*dy < far {
+					row[x] = max(row[x], coverage(math.Hypot(dx, dy)-half))
+				}
 			}
-			best = math.Min(best, segDist(x, y, ax, ay, bx, by))
 		}
-		return best - half
-	})
+	}
+	draw.DrawMask(dst, r, image.NewUniform(c), image.Point{}, mask, r.Min, draw.Over)
 }
 
+// segDist is the distance from (px, py) to segment a-b.
 func segDist(px, py, ax, ay, bx, by float64) float64 {
+	return math.Hypot(segOffset(px, py, ax, ay, bx, by))
+}
+
+// segOffset is the vector to (px, py) from the nearest point of segment a-b.
+func segOffset(px, py, ax, ay, bx, by float64) (float64, float64) {
 	dx, dy := bx-ax, by-ay
 	l2 := dx*dx + dy*dy
 	t := 0.0
 	if l2 > 0 {
-		t = math.Max(0, math.Min(1, ((px-ax)*dx+(py-ay)*dy)/l2))
+		t = max(0, min(1, ((px-ax)*dx+(py-ay)*dy)/l2))
 	}
-	return math.Hypot(px-(ax+t*dx), py-(ay+t*dy))
+	return px - (ax + t*dx), py - (ay + t*dy)
 }
 
 // formatValue renders v with the given number of decimals.

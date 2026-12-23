@@ -28,7 +28,7 @@ Umschalten: **Einstellungen → Bereiche → CaseHUD regelt die Lüfter** (ersch
 Regelbetrieb ist blockiert (keine Ausgabe, Meldung im Reiter), solange
 
 - ein anderes Lüfterprogramm läuft („{Programm} läuft. Keine Ausgabe an Lüfter; CaseHUD übernimmt nach Beenden des Programms.“),
-- der Haftungshinweis nicht bestätigt ist oder
+- der Haftungsausschluss nicht bestätigt ist oder
 - die Prüfung auf andere Lüfterprogramme nicht möglich ist.
 
 ## Schaltplan
@@ -150,7 +150,7 @@ Ein Alarmband („Zur Kühlung“) erscheint auf jeder Seite. Gemeldet werden u.
 - Sensordienst antwortet nicht (Dienst „CaseHUD Sensors“ in den Windows-Diensten prüfen)
 - Lüfterregelung reagiert nicht oder wurde angehalten (CaseHUD neu starten)
 - Einstellungen konnten nicht geladen werden; `cooling.json` beschädigt, Betrieb mit der letzten Sicherung (die defekte Datei bleibt im Datenordner)
-- ein anderes Lüfterprogramm läuft, oder der Haftungshinweis ist nicht bestätigt
+- ein anderes Lüfterprogramm läuft, oder der Haftungsausschluss ist nicht bestätigt
 
 ### Sichere Drehzahl und Wächterprozess
 
@@ -161,4 +161,4 @@ Ein Alarmband („Zur Kühlung“) erscheint auf jeder Seite. Gemeldet werden u.
 
 ### Andere Lüfterprogramme
 
-Solange ein anderes Lüfterprogramm läuft, hält sich CaseHUD aus der Lüftersteuerung heraus und meldet „{Programm} läuft, keine Regelung durch CaseHUD“. Lüfter bleiben mindestens auf sicherer Drehzahl, bis das andere Programm übernimmt oder beendet wird. Zwei Regelungen gleichzeitig arbeiten gegeneinander; die Lüfterfunktion des anderen Programms abschalten oder das Programm beenden ([Andere Software](einstellungen.md#andere-software)).
+Solange ein anderes Lüfterprogramm läuft, hält sich CaseHUD aus der Lüftersteuerung heraus und meldet „{Programm} läuft. Keine Ausgabe an Lüfter; CaseHUD übernimmt nach Beenden des Programms.“ Lüfter bleiben mindestens auf sicherer Drehzahl, bis das andere Programm übernimmt oder beendet wird. Zwei Regelungen gleichzeitig arbeiten gegeneinander; die Lüfterfunktion des anderen Programms abschalten oder das Programm beenden ([Andere Software](einstellungen.md#andere-software)).

@@ -194,6 +194,9 @@ type Config struct {
 	// programs the user does not want to be asked about (see conflicts.go).
 	ConflictsAskOff bool     `json:"conflicts_ask_off,omitempty"`
 	ConflictsIgnore []string `json:"conflicts_ignore,omitempty"`
+	// Faces is the user's decision per program about its temporary designs
+	// (see faces.go); the designs and their values are never saved.
+	Faces map[string]FaceConsent `json:"faces,omitempty"`
 }
 
 // DefaultPanelConfig picks a sensible design for a new panel.

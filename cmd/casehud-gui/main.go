@@ -204,6 +204,7 @@ func main() {
 		}
 		markers = append(markers, func() { web.RemoveAPIFile(store.Dir, os.Getpid()) })
 	}
+	srv.PruneFaceConsents() // needs AccessFile
 	srv.SyncAPI()
 	srv.OnQuit = quitApp
 	sig := make(chan os.Signal, 1)
@@ -224,7 +225,16 @@ func main() {
 			fatal(err)
 		}
 	}()
-	runUI(guiURL, !*minimized && !*background, *noTray)
+	// A demo has no devices and is never held back by the disclaimer.
+	runUI(guiURL, openAtStart(*minimized, *background, *demo || engine.DisclaimerAccepted()), *noTray)
+}
+
+// openAtStart tells whether this start opens the window. --minimized (the
+// autostart) stays in the tray only once the disclaimer is accepted: until then
+// nothing is regulated, and the dialog that ends that must be seen. --background
+// never opens it.
+func openAtStart(minimized, background, accepted bool) bool {
+	return !background && (!minimized || !accepted)
 }
 
 // writeRestricted creates path with a protected DACL before the content goes in.

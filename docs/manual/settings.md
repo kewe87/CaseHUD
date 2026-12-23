@@ -114,7 +114,7 @@ A one-time hint ("AI app found: {app}", **Connect …**, **Don't show again**) a
 (Expert mode) This lists all programs with access to CaseHUD.
 
 - Programs ask for access themselves. In the CaseHUD window "{program} wants to access CaseHUD" appears (request through API or MCP).
-  - **Deny**, **Read only** or **Control**.
+  - **Deny**, **Read only**, **Faces only** or **Control**. **Faces only** exists only for the API: the program may only show its own temporary faces ([Displays → Game faces](displays.md#game-faces)).
   - **Also allow System (quit, updates)** exists only together with **Control** and only for the API.
   - **Remember**: the access stays after a restart. Otherwise it lasts until CaseHUD quits.
 - Per entry: **Change rights** (applies immediately), **Revoke** (the program loses access immediately; a new request has to be confirmed again). Rights and "last used" are shown.

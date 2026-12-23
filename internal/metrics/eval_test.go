@@ -8,6 +8,20 @@ func (s staticProvider) Refresh() error                 { return nil }
 func (s staticProvider) Get(src string) (Reading, bool) { return match(s, src) }
 func (s staticProvider) All() []Reading                 { return s }
 
+func TestTerms(t *testing.T) {
+	for source, want := range map[string]int{
+		"":                                  1,
+		"Voltages/+12V|Voltages/-12V":       1,
+		"A-B/C+D":                           1,
+		"Temperatures/Core (Tctl/Tdie)":     1,
+		"Powers/Package + Powers/GPU|b - c": 3,
+	} {
+		if got := Terms(source); len(got) != want {
+			t.Errorf("Terms(%q) = %q, want %d", source, got, want)
+		}
+	}
+}
+
 func TestEval(t *testing.T) {
 	p := staticProvider{
 		{Key: "a", Path: "CPU/Powers/Package", Value: 72, Unit: "W"},

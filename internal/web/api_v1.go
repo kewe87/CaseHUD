@@ -114,10 +114,13 @@ func decodeBodyOpt(w http.ResponseWriter, r *http.Request, v any) (ok, empty boo
 
 // apiV1 builds the handler of /api/v1/ from the route table: the scope check
 // first, then the check of the areas, then the route.
-func (s *Server) apiV1() http.Handler {
+func (s *Server) apiV1() http.Handler { return s.apiHandler(s.v1Routes()) }
+
+// apiHandler is apiV1 for a route table of its own, which tests use.
+func (s *Server) apiHandler(routes []v1Route) http.Handler {
 	m := http.NewServeMux()
 	scopes := map[string]string{}
-	for _, rt := range s.v1Routes() {
+	for _, rt := range routes {
 		m.HandleFunc(rt.Pattern, rt.Handler)
 		scopes[rt.Pattern] = rt.Scope
 	}

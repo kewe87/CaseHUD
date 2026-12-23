@@ -20,19 +20,28 @@ import (
 
 const lockWaitEnv = "CASEHUD_TEST_LOCKWAIT"
 
-// helperLock waits for the start file in dir, then takes the lock like a CaseHUD
-// start does. It writes its result to res.<id>; a winner stays until
-// release.<id> exists.
+// helperWait bounds how long a helper waits for the test. It is longer than all
+// deadlines of the test, so a winner never gives up the lock while the test
+// still collects results.
+const helperWait = 2 * time.Minute
+
+// helperLock reports ready.<id>, waits for the start file in dir, then takes the
+// lock like a CaseHUD start does. It writes its result to res.<id>; a winner
+// stays until release.<id> exists.
 func helperLock() int {
 	dir, id, name := os.Getenv(dirEnv), os.Getenv("CASEHUD_TEST_ID"), os.Getenv(nsEnv)
 	ms, _ := strconv.Atoi(os.Getenv(lockWaitEnv))
-	waitFile(filepath.Join(dir, "go"), 30*time.Second)
+	_ = os.WriteFile(filepath.Join(dir, "ready."+id), nil, 0o600)
+	waitFile(filepath.Join(dir, "go"), helperWait)
 	res := acquireInstance(func() bool { return tryHoldNamed(name) }, func() bool { return false }, func() bool { return false },
 		time.Duration(ms)*time.Millisecond, 10*time.Millisecond)
 	out := map[lockResult]string{lockHeld: "held", lockHandedOver: "handed", lockTimeout: "timeout"}[res]
-	_ = os.WriteFile(filepath.Join(dir, "res."+id), []byte(out), 0o600)
+	// Renamed into place: the test must never read a created but still empty file.
+	tmp := filepath.Join(dir, "tmp."+id)
+	_ = os.WriteFile(tmp, []byte(out), 0o600)
+	_ = os.Rename(tmp, filepath.Join(dir, "res."+id))
 	if res == lockHeld {
-		waitFile(filepath.Join(dir, "release."+id), 30*time.Second)
+		waitFile(filepath.Join(dir, "release."+id), helperWait)
 	}
 	return 0
 }
@@ -68,11 +77,17 @@ func startLocker(t *testing.T, dir, name, id string, waitMS int) *exec.Cmd {
 
 func result(dir, id string, d time.Duration) string {
 	p := filepath.Join(dir, "res."+id)
-	if !waitFile(p, d) {
-		return ""
+	// Retried until the read works: right after it appears the file can still be
+	// held by the writer's rename (sharing violation).
+	for end := time.Now().Add(d); ; time.Sleep(10 * time.Millisecond) {
+		b, err := os.ReadFile(p)
+		if err == nil {
+			return strings.TrimSpace(string(b))
+		}
+		if !time.Now().Before(end) {
+			return ""
+		}
 	}
-	b, _ := os.ReadFile(p)
-	return strings.TrimSpace(string(b))
 }
 
 func mutexName(t *testing.T) string {
@@ -85,7 +100,12 @@ func TestSingleInstanceLockExactlyOneWins(t *testing.T) {
 	for i := 0; i < n; i++ {
 		startLocker(t, dir, name, strconv.Itoa(i), 100)
 	}
-	time.Sleep(500 * time.Millisecond) // all helpers are up and waiting for the start file
+	ready := time.Now().Add(time.Minute)
+	for i := 0; i < n; i++ {
+		if !waitFile(filepath.Join(dir, "ready."+strconv.Itoa(i)), time.Until(ready)) {
+			t.Fatalf("helper %d did not come up", i)
+		}
+	}
 	_ = os.WriteFile(filepath.Join(dir, "go"), nil, 0o600)
 	held, timeouts := 0, 0
 	for i := 0; i < n; i++ {

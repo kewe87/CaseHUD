@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -530,6 +533,16 @@ func TestEveryRouteEnforcesItsScope(t *testing.T) {
 			if code == 403 {
 				t.Errorf("%s with a read token: %d %.100s", r.Pattern, code, body)
 			}
+		case scopeFaces:
+			if code != 403 || !strings.Contains(body, "insufficient_scope") {
+				t.Errorf("%s with a read token: %d %.100s", r.Pattern, code, body)
+			}
+			if c, b, _ := raw(t, ts, method, path, `{}`, withHdr(jsonHdr, "X-Token", ctlTok)); c == 403 {
+				t.Errorf("%s with a control token: %d %.100s", r.Pattern, c, b)
+			}
+		case scopePublic:
+		default:
+			t.Errorf("%s has the unknown scope %q", r.Pattern, r.Scope)
 		}
 		// No token, a wrong token: refused everywhere except the pairing.
 		for _, tok := range []string{"", "wrong"} {
@@ -542,7 +555,6 @@ func TestEveryRouteEnforcesItsScope(t *testing.T) {
 				t.Errorf("%s with token %q: %d %.100s", r.Pattern, tok, c, b)
 			}
 		}
-		_ = ctlTok
 	}
 }
 
@@ -693,5 +705,51 @@ func TestSystemRightIsSeparate(t *testing.T) {
 	_, body = gui(t, ts, "GET", "/api/access", "", nil)
 	if !strings.Contains(body, `"builtin":true`) || !strings.Contains(body, `"system":true`) {
 		t.Errorf("access list: %s", body)
+	}
+}
+
+// Asking for access needs no token: its body is small and has to arrive soon.
+func TestPairBodyIsBounded(t *testing.T) {
+	s, ts := testServer(t)
+	setAPI(t, s, true)
+	s.faceReadWait = 300 * time.Millisecond
+	pad := func(n int) string {
+		body := `{"name":"x","scopes":["read"]}`
+		return body + strings.Repeat(" ", n-len(body))
+	}
+	skipRateLimit(s)
+	if code, b, _ := raw(t, ts, "POST", "/api/v1/pair", pad(16<<10), jsonHdr); code != 202 {
+		t.Errorf("16 KiB: %d %s", code, b)
+	}
+	skipRateLimit(s)
+	code, b, _ := raw(t, ts, "POST", "/api/v1/pair", pad(16<<10+1), jsonHdr)
+	if code != 413 || !strings.Contains(b, "larger than 16 KiB") {
+		t.Errorf("16 KiB and a byte: %d %s", code, b)
+	}
+	// A body that stops is answered, and so is one that is refused unread.
+	for _, tc := range []struct {
+		contentType string
+		want        int
+	}{{"application/json", 400}, {"text/plain", 415}} {
+		skipRateLimit(s)
+		addr := ts.Listener.Addr().String()
+		conn, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		if _, err := fmt.Fprintf(conn, "POST /api/v1/pair HTTP/1.1\r\nHost: %s\r\nContent-Type: %s\r\nContent-Length: 100\r\n\r\n{", addr, tc.contentType); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Errorf("%s: no answer: %v", tc.contentType, err)
+			continue
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("%s: %d, want %d", tc.contentType, resp.StatusCode, tc.want)
+		}
 	}
 }

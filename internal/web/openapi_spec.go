@@ -20,18 +20,19 @@ func v1Spec() []specOp {
 	ops := []specOp{
 		// --- pairing and the token ---
 		op("POST", "/api/v1/pair", P, "Access", "Ask for access",
-			opDesc("Needs no token, only Content-Type: application/json and no Origin header (no web pages). The user answers in the CaseHUD window: read only, control, optionally also system (quit and update CaseHUD; never implied by control, off unless the user ticks it), or refuse, remembered or until CaseHUD quits. Poll GET /pair/{id} for the answer. At most 3 requests wait at once, one new request per 10 s from the same source (interface and name; 1 s between any two requests), a request expires after 2 minutes. interface mcp is for the MCP server and needs the MCP switch on; api (default) needs the API switch on. A name that starts with \"MCP (\" is reserved for the MCP interface and the AI connection of the window: with interface api it is refused with 400. The user can grant system only together with control."),
-			opBody(v1PairRequest{}, "name (at most 40 characters) and the scopes wanted: read, control, system"),
+			opDesc("Needs no token, only Content-Type: application/json and no Origin header (no web pages). A program that only wants to show faces asks for [\"faces\"]: such a token can do nothing else. faces together with control asks for control, which includes it; faces together with read, or with system and without control, is refused with 400, as is faces with interface mcp. The user answers in the CaseHUD window: faces only (to a program that asked for faces or control; one that asked for faces can only be given faces), read only, control, optionally also system (quit and update CaseHUD; never implied by control, off unless the user ticks it), or refuse, remembered or until CaseHUD quits. Poll GET /pair/{id} for the answer. At most 3 requests wait at once, one new request per 10 s from the same source (interface and name; 1 s between any two requests), a request expires after 2 minutes. interface mcp is for the MCP server and needs the MCP switch on; api (default) needs the API switch on. A name that starts with \"MCP (\" is reserved for the MCP interface and the AI connection of the window: with interface api it is refused with 400. The user can grant system only together with control. The body may be 16 KiB and has 10 s to arrive."),
+			opBody(v1PairRequest{}, "name (at most 40 characters) and the scopes wanted: read, control, faces, system"),
 			opOK(202, "the request waits for the user", v1PairAccepted{}),
+			opFail(413, "payload_too_large: the body is larger than 16 KiB"),
 			opErrs(400, 403, 409, 415, 429)),
 		op("GET", "/api/v1/pair/{id}", P, "Access", "Collect the answer to an access request",
 			opDesc("pending until the user decided. approved carries the token exactly once; later calls answer 404. denied is reported once."),
 			opOK(200, "the state of the request", access.Result{}), opErrs(404)),
 		op("GET", "/api/v1/token", R, "Access", "What the token in use may do",
-			opDesc("scope is read or control; system tells whether the extra right to quit and update CaseHUD was granted (it only exists together with control). interface is api or mcp."),
+			opDesc("scope is read, control or faces; system tells whether the extra right to quit and update CaseHUD was granted (it only exists together with control). interface is api or mcp. A token with scope faces may call this too."),
 			opOK(200, "the caller", v1TokenInfo{})),
 		op("DELETE", "/api/v1/token", R, "Access", "Give the access up",
-			opDesc("Revokes the token of a paired program. The token of api.json and the window's token cannot be revoked this way. Not available to a token of the MCP interface (403 not_for_mcp): such a connection is managed in the window. A revoked token is answered with 403 revoked afterwards, so a program can tell it from a token CaseHUD never knew."),
+			opDesc("Revokes the token of a paired program. The token of api.json and the window's token cannot be revoked this way. Not available to a token of the MCP interface (403 not_for_mcp): such a connection is managed in the window. A revoked token is answered with 403 revoked afterwards, so a program can tell it from a token CaseHUD never knew. A token with scope faces may call this too."),
 			opNone(204, "revoked"), opErrs(400, 403)),
 		op("GET", "/api/v1/openapi.json", R, "Access", "This description",
 			opDesc("OpenAPI 3.1. It needs a token with at least the read scope."),
@@ -137,7 +138,7 @@ func v1Spec() []specOp {
 
 		// --- cooling ---
 		op("GET", "/api/v1/cooling", R, "Cooling", "The cooling as CaseHUD sees it",
-			opDesc("state, mode, revision, alarm and the outputs. alarm.code is one of pump, pump_unknown, stale, config, emergency, device, write, sensor, stalled, service, config_backup, halted (the control stopped while CaseHUD keeps running: restart CaseHUD); treat unknown codes generally. sensorsDisplayOnly is true while the sensor readings come from a source other than the CaseHUD sensor service (sensorSource lhm or custom): they are shown but do not drive the cooling, which holds the safe speeds. Outputs say mode (curve, manual, none), manual, unregulated, calibrating, unproven, notReleased, notMatched, noSource and problem, so a client can tell the user what to do. Releasing a pump stays in the window."),
+			opDesc("state, mode, revision, alarm and the outputs. alarm.code is one of pump, pump_unknown, stale, config, emergency, device, write, sensor, stalled, service, config_backup, halted (the control stopped while CaseHUD keeps running: restart CaseHUD), disclaimer (the disclaimer is not accepted: CaseHUD sends nothing, percent of every output is null, the user has to accept it in the CaseHUD window); treat unknown codes generally. sensorsDisplayOnly is true while the sensor readings come from a source other than the CaseHUD sensor service (sensorSource lhm or custom): they are shown but do not drive the cooling, which holds the safe speeds. Outputs say mode (curve, manual, none), manual, unregulated, calibrating, unproven, notReleased, notMatched, noSource and problem, so a client can tell the user what to do. Releasing a pump stays in the window."),
 			opOK(200, "the cooling", app.CoolingAPI{})),
 		op("POST", "/api/v1/cooling/preset", C, "Cooling", "Activate a cooling preset",
 			opBody(v1IDRequest{}, "the id of the preset"), opOK(200, "the cooling after the change", app.CoolingAPI{}), opErrs(400, 404, 409)),
@@ -201,7 +202,41 @@ func v1Spec() []specOp {
 		op("POST", "/api/v1/quit", S, "System", "Quit CaseHUD", opNone(202, "quitting"), opErrs(503)),
 		op("POST", "/api/v1/gui/open", S, "System", "Open the CaseHUD window", opNone(202, "opening"), opErrs(503)),
 	}
-	return withStandardErrors(ops)
+	return withStandardErrors(append(ops, faceSpecs()...))
+}
+
+// faceSpecs describes the routes of the faces.
+func faceSpecs() []specOp {
+	const (
+		common  = " The window's own token is no program (403 forbidden); a token of the MCP interface never reaches these routes (403 not_for_mcp)."
+		lost    = " If the right is taken away while the request runs, the program's face is dropped and the answer is the 403 of that moment."
+		state   = " The answer is the state of the face: state is waiting_consent (the user has not answered yet), shown or hidden; reason is empty unless hidden: off (the user does not allow this program's faces), alarm (cooling alarm), user (hidden in the window), displays_off (the displays sleep or are switched off, all of them or those that fit), no_display (no allowed display fits the layouts), other_face (a newer face holds them) or render_error (it cannot be drawn; put it again. If drawing was too slow, a face of this program is shown again 10 s later at the earliest). panels are the displays showing it (never null), expiresInMs the rest of the lease."
+		invalid = "invalid_face: the message is \"field: reason\", with the field as sent (id, body, name, game, pid, leaseSeconds, layouts, layouts.bar, layouts.round, background, values). Unknown fields are refused on every level; field names are to be written as given here."
+		areaOff = "area_off: the display area is switched off"
+		again   = " 429 means: try again after 1 s. The server answers it without reading the body and closes the connection, so treat a connection that breaks while the body is sent the same way."
+		tooFast = "too_fast, with Retry-After: 1; try again after 1 s"
+	)
+	return []specOp{
+		op("PUT", "/api/v1/faces/{id}", scopeFaces, "Faces", "Register or replace a face",
+			opDesc("A face is a temporary design of a program for the displays. It lives in memory only and ends when its lease runs out without a POST of values or a new PUT, when the process pid ends, on DELETE, or when the access ends. A program has one face; PUT replaces it, and its values are gone. At most 8 programs show a face at once. One PUT of a program at a time and one per second, and four at once in all: otherwise 429 too_fast, answered before the body is read, without waiting. A refused PUT counts for the one per second (one refused with 429 does not). The body has 10 s to arrive. The id is 1 to 32 of a-z, 0-9, _ and -. name (1 to 40 characters) and game (at most 64) without control characters; pid 0 or left out means none, otherwise the process must be running (400, field pid); leaseSeconds 2 to 30, default 5. At least one of layouts.bar (1920x480) and layouts.round (480x480), in the format of a design (GET /designs/{id}), with 1 to 64 widgets and together at most 1 MiB; a widget shows a value of the face with source \"Face/<value id>\", sensors keep working; a source has at most 4 terms (\" + \", \" - \") with 8 alternatives (\"|\") each. background (the bar layout only) is a PNG or JPEG in plain base64, no data: URL, at most 4 MiB after decoding and 1920x480 pixels, a JPEG with at most 32 scans. The body may be 6 MiB."+again+state+lost+common+
+				" Example: {\"name\":\"Launcher\",\"game\":\"Example Game\",\"pid\":4242,\"leaseSeconds\":10,\"layouts\":{\"bar\":{\"width\":1920,\"height\":480,\"widgets\":[{\"type\":\"value\",\"x\":0,\"y\":0,\"w\":480,\"h\":480,\"label\":\"FPS\",\"source\":\"Face/real_fps\"}]}}}"),
+			opBody(v1FacePut{}, "the face"), opOK(200, "the state", v1FaceState{}), opNoNotFound(),
+			opFail(400, invalid), opFail(409, "too_many_faces: 8 programs show a face; "+areaOff),
+			opFail(413, "payload_too_large: the body is larger than 6 MiB"), opFail(429, tooFast)),
+		op("POST", "/api/v1/faces/{id}/values", scopeFaces, "Faces", "Send values of a face",
+			opDesc("Sets the named values and extends the lease; the others keep what they had, and an empty list only extends the lease. A call is taken as a whole or not at all, at most 4 per second. A value has a value id (1 to 32 of a-z, 0-9 and _) and exactly one of value (a number within 1e12) and text (1 to 64 characters); unit (at most 8 characters) goes with value only. A face has at most 64 different values, and a call at most 64 entries. The body may be 64 KiB and has 10 s to arrive. Two calls of a program at a time, apart from its PUT, and 16 in all: otherwise 429 too_fast, answered before the body is read, without waiting. A face that is not there, or ended, is 404 not_found: put it again."+again+state+lost+common+
+				" Example: {\"values\":[{\"id\":\"real_fps\",\"value\":38.8,\"unit\":\"fps\"},{\"id\":\"dlss_mode\",\"text\":\"Balanced\"}]}"),
+			opBody(v1FaceValues{}, "the values"), opOK(200, "the state", v1FaceState{}),
+			opFail(400, invalid), opFail(404, "not_found: no live face with this id"), opFail(409, areaOff),
+			opFail(413, "payload_too_large: the body is larger than 64 KiB"), opFail(429, tooFast)),
+		op("DELETE", "/api/v1/faces/{id}", scopeFaces, "Faces", "End a face",
+			opDesc("204 also when there is no such face. It only ends the caller's own face. Possible while the display area is off."+common+" Example: DELETE /api/v1/faces/game"),
+			opNone(204, "ended, or there was none"), opNoNotFound(), opFail(400, "invalid_face: id")),
+		op("GET", "/api/v1/faces", scopeFaces, "Faces", "The program's faces and displays",
+			opDesc("Only the caller's own face, and the connected displays it may show faces on (before the user answered: those allowing it would give). Both lists are empty for the window's token. Faces have the fields and states described at PUT. A token of the MCP interface gets 403 not_for_mcp."+
+				" Example answer: {\"faces\":[{\"id\":\"game\",\"state\":\"shown\",\"reason\":\"\",\"panels\":[\"us88-0\"],\"expiresInMs\":4200}],\"displays\":[{\"id\":\"us88-0\",\"name\":\"Display\",\"shape\":\"bar\",\"w\":1920,\"h\":480}]}"),
+			opOK(200, "the faces and displays", v1FaceList{})),
+	}
 }
 
 // withStandardErrors adds the answers every operation can give: 403 for a
@@ -230,7 +265,7 @@ func withStandardErrors(ops []specOp) []specOp {
 			add(o, 400)
 			add(o, 413)
 		}
-		if strings.Contains(o.Path, "{") && o.Scope != scopePublic {
+		if strings.Contains(o.Path, "{") && o.Scope != scopePublic && !o.NoNotFound {
 			add(o, 404)
 		}
 		if a := areaOf(o.Method, o.Path); a == "display" || a == "lighting" {

@@ -826,6 +826,10 @@ func newCoolingPreview(cfg coolingConfig, prov *SafeProvider) (*cooling.Controll
 	return cooling.NewShared(cfg.specs(), fans, cooling.NoOutput{RPM: readRPM}, readTemps)
 }
 
+// coolingDevicePresent tells whether a fan controller is on the bus (tests
+// replace it).
+var coolingDevicePresent = lianlitl.Present
+
 // coolingTemps returns the temperatures by exact sensor key. The provider drops
 // its readings when a refresh fails, and Fresh leaves out those that are stale or
 // frozen, so nothing old is passed on.
@@ -881,6 +885,12 @@ func (e *Engine) CoolingView() CoolingView {
 
 // coolingViewOf describes the control c.
 func (e *Engine) coolingViewOf(c coolingState) CoolingView {
+	return e.coolingDescribe(c, true)
+}
+
+// coolingDescribe is coolingViewOf. Without full it leaves out what only a page
+// shows and the alarm does not depend on, the list of devices among it.
+func (e *Engine) coolingDescribe(c coolingState, full bool) CoolingView {
 	if !e.coolingOn() {
 		return CoolingView{Mode: modeName(c.cfg.Mode), Disabled: true}
 	}
@@ -889,9 +899,10 @@ func (e *Engine) coolingViewOf(c coolingState) CoolingView {
 			Configured: c.configured || c.errMsg != "", Error: c.errMsg, Mode: modeName(c.cfg.Mode),
 			// Live with nothing on a curve: no loop runs, but the page must not
 			// say another program is in charge.
-			Live:      c.cfg.Mode == coolingModeLive && !e.Demo && c.errMsg == "",
-			Available: e.Demo || lianlitl.Present(), Measure: e.CoolingMeasure(),
-			Sensors: e.coolingReadings(),
+			Live: c.cfg.Mode == coolingModeLive && !e.Demo && c.errMsg == "",
+		}
+		if full {
+			v.Available, v.Measure, v.Sensors = e.Demo || coolingDevicePresent(), e.CoolingMeasure(), e.coolingReadings()
 		}
 		e.addCrashInfo(&v)
 		v.Alarm = coolingAlarmOf(v, time.Time{}, time.Now())
@@ -899,8 +910,10 @@ func (e *Engine) coolingViewOf(c coolingState) CoolingView {
 	}
 	statuses := c.ctrl.Status()
 	outputs := c.cfg.regulated()
-	v := CoolingView{Configured: true, Available: true, Mode: modeName(c.cfg.Mode), Measure: e.CoolingMeasure(), Outputs: make([]CoolingOutputView, len(statuses)),
-		Sensors: e.coolingReadings()}
+	v := CoolingView{Configured: true, Available: true, Mode: modeName(c.cfg.Mode), Outputs: make([]CoolingOutputView, len(statuses))}
+	if full {
+		v.Measure, v.Sensors = e.CoolingMeasure(), e.coolingReadings()
+	}
 	if c.fans != nil {
 		v.Live = true
 		v.Blocked, v.Program = c.blockedNow()
@@ -913,8 +926,10 @@ func (e *Engine) coolingViewOf(c coolingState) CoolingView {
 			DeviceLost: s.DeviceLost, Stalled: s.Stalled, Held: s.Held, WriteFail: s.WriteFailed || c.pumps.failing(s.ID),
 			NotReleased: c.pumps.notReleasedFor(s.ID),
 			NotMatched:  c.pumps.isState(s.ID, pumpNotMatched), Matching: c.pumps.isState(s.ID, pumpChecking),
-			NoSource:     c.pumps.noSourceFor(c.cfg, s.ID),
-			MeasureBlock: e.measureBlockOf(c, outputs[i]),
+			NoSource: c.pumps.noSourceFor(c.cfg, s.ID),
+		}
+		if full {
+			o.MeasureBlock = e.measureBlockOf(c, outputs[i])
 		}
 		o.Unproven = c.pumps.unprovenFor(s.ID)
 		o.Calibrating = s.Held && v.Measure.Running && v.Measure.ID == s.ID

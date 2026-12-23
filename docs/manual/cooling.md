@@ -161,4 +161,4 @@ An alarm bar ("Open cooling") appears on every page. Reported are among others:
 
 ### Other fan programs
 
-While another fan program runs, CaseHUD stays out of the fan control and reports "{program} is running, CaseHUD is not controlling". Fans stay at safe speed or above until the other program takes over or exits. Two controls at once work against each other; turn off the fan function of the other program or close it ([Other software](settings.md#other-software)).
+While another fan program runs, CaseHUD stays out of the fan control and reports "{program} is running. No output to fans; CaseHUD takes over once the program has exited." Fans stay at safe speed or above until the other program takes over or exits. Two controls at once work against each other; turn off the fan function of the other program or close it ([Other software](settings.md#other-software)).

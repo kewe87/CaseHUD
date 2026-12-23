@@ -219,7 +219,12 @@ func TestDeleteOpReachableOnlyThroughOnePath(t *testing.T) {
 	}
 	// Outside the panel package, only internal/app/bootlogo.go may call it.
 	var callers []string
-	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+	root := filepath.Join("..", "..")
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		// .claude below the root holds worktrees, i.e. copies of this tree.
+		if err == nil && d.IsDir() && path == filepath.Join(root, ".claude") {
+			return fs.SkipDir
+		}
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}

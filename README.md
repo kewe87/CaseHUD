@@ -11,7 +11,7 @@
   <a href="docs/handbuch/README.md">Handbuch</a> · <a href="docs/manual/README.md">Manual</a>
 </p>
 
-> **Version 1.2** – auf echter Hardware getestet mit **UNI FAN TL LCD** (Lüfter) und **Universal Screen 8.8"**.
+> **Version 1.3** – auf echter Hardware getestet mit **UNI FAN TL LCD** (Lüfter) und **Universal Screen 8.8"**.
 > Die Treiber für weitere Geräte (z. B. **HydroShift / Galahad II LCD**) sind umgesetzt, aber experimentell – Tester sind willkommen.
 >
 > _CaseHUD ist kein offizielles Produkt von Lian Li oder anderen Herstellern und nicht mit ihnen verbunden. Markennamen dienen nur zur Beschreibung der Kompatibilität._
@@ -35,7 +35,7 @@ Die Bedienung steht im **[Handbuch](docs/handbuch/README.md)**.
 - **[Kühlung](docs/handbuch/kuehlung.md)** (neu in 1.2): eigene Steuerung der TL-Lüfter am Lüfter-Controller und einer Pumpe (falls vorhanden) als Schaltplan aus Sensoren, Kurven und Ausgängen, manueller Modus, Kalibrierung, Presets. Pumpe nie unter 30 % und nie aus, Alarm, Wächterprozess bei Absturz
 - **[Szenen und Automatik](docs/handbuch/szenen.md):** Szenen, Rotation, Szenenwechsel beim Spielen (Spielerkennung per FPS-Messung)
 - **[Sensoren](docs/handbuch/sensoren.md):** alles, was LibreHardwareMonitor kennt, mit Rechnen (z. B. `Powers/Package + Powers/GPU Package`)
-- **[API und MCP](docs/handbuch/api-mcp.md):** lokale API und MCP-Server (standardmäßig aus), Rechte je Programm, KI-Verbindung per Klick
+- **[API und MCP](docs/handbuch/api-mcp.md):** lokale API und MCP-Server (standardmäßig aus), Rechte je Programm, KI-Verbindung per Klick, Game-Faces für Spiele und Launcher
 - Ohne Streit mit Herstellersoftware (Beenden nur auf Klick), Display, Beleuchtung und Kühlung einzeln abschaltbar, Tray und Autostart
 
 <p align="center"><img src="docs/lighting.gif" alt="Beleuchtung: Effekt „Umlauf“ auf dem aufgeklappten Gehäuse" width="820"></p>
@@ -79,6 +79,33 @@ Die Liste wächst mit der Community (Meldung per Issue). Alle bisher vom Entwick
 - **Wasserkühlung:** Alphacool Core Distro Plate (O11 Dynamic EVO), Core GeForce RTX 5080 (Zotac), Apex 1 CPU Block ARGB AM5 (Beleuchtung in Arbeit)
 - **Gehäuse/System:** Lian Li O11 Dynamic EVO, Windows 11
 
+### Für Entwickler: eigene Faces
+
+Ein Face ist ein vorübergehendes Design, das ein Spiel oder Launcher über die lokale API auf den Displays zeigt, zusammen mit den Werten, die es dazu schickt. Die vollständige Beschreibung steht in [docs/API.md](docs/API.md#faces), ein [Beispiel](#faces-beispiel--faces-example) weiter unten.
+
+**Nutzung der Schnittstelle:** Jedes Programm, auch ein kommerzielles Spiel oder ein kommerzieller Launcher, darf kostenlos und ohne Rückfrage beim Autor Faces über die API an CaseHUD senden. Das gilt nur dafür: CaseHUD selbst bleibt unter der [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+**Voraussetzung:** In CaseHUD ist die API unter **Einstellungen → Schnittstellen** (Expertenmodus) eingeschaltet. Sie ist standardmäßig aus und nur auf `127.0.0.1` erreichbar. Den Port liest das Programm aus `api.json`.
+
+**Ablauf:**
+
+1. Mit `POST /api/v1/pair` und dem Recht `faces` koppeln; der Nutzer bestätigt im CaseHUD-Fenster.
+2. Das Face mit `PUT /api/v1/faces/{id}` anmelden.
+3. Werte mit `POST /api/v1/faces/{id}/values` rund einmal pro Sekunde schicken, auch während das Face ausgeblendet ist.
+4. Mit `DELETE /api/v1/faces/{id}` beenden.
+
+**Regeln:**
+
+- Der Nutzer entscheidet über die Zustimmung und die Displays und kann ein Face jederzeit ausblenden.
+- Ein Face je Programm, höchstens 8 insgesamt.
+- Die Lease gilt 2 bis 30 s (Vorgabe 5 s); ohne neue Werte endet das Face.
+- Neu gezeichnet wird alle 250 bis 10000 ms (Vorgabe 1000), während eines Spiels höchstens 4 Bilder pro Sekunde.
+- Grenzen: `PUT` 1 pro Sekunde und Programm, Werte 4 Aufrufe pro Sekunde und Face; bei `429 too_fast` nach 1 s wiederholen.
+- Ein Kühlungsalarm geht vor: Das Face macht Platz und kommt danach von selbst zurück.
+- Das Recht `faces` gibt keinen Zugriff auf Kühlung und Beleuchtung. Über MCP gibt es keine Faces.
+- Das Token sicher aufbewahren und wiederverwenden, statt bei jedem Start neu zu koppeln.
+- Ein älteres CaseHUD kennt keine Faces (`400`, `404` oder `405`): dann nicht wiederholen und ohne Face weitermachen.
+
 ### Netzwerk und Datenschutz
 
 Keine Cloud, kein Konto, keine Telemetrie. Das ist alles, was CaseHUD im Netz tut:
@@ -95,7 +122,7 @@ Mehr dazu in [SECURITY.md](SECURITY.md).
 
 ## English
 
-**CaseHUD – the head-up display for your PC case.** Free software with open source code for the LCD screens in your PC (fans, pump heads, case screens): CPU/GPU load, temperatures, coolant and pump data (if present), custom designs, images, GIFs and videos – local, no cloud, no account. It started out of frustration with inflexible vendor software and paid subscriptions; the goal is **free, open and more capable**. Version 1.2 is tested on real **UNI FAN TL LCD** fans and the **Universal Screen 8.8"**.
+**CaseHUD – the head-up display for your PC case.** Free software with open source code for the LCD screens in your PC (fans, pump heads, case screens): CPU/GPU load, temperatures, coolant and pump data (if present), custom designs, images, GIFs and videos – local, no cloud, no account. It started out of frustration with inflexible vendor software and paid subscriptions; the goal is **free, open and more capable**. Version 1.3 is tested on real **UNI FAN TL LCD** fans and the **Universal Screen 8.8"**.
 
 ### Features
 
@@ -105,7 +132,7 @@ Usage is described in the **[Manual](docs/manual/README.md)**.
 - **[Lighting](docs/manual/lighting.md)** (optional, off by default): TL controller, ASUS ARGB, RAM (SMBus bridge), 8.8" frame. Unfolded case with the running effect, case sketch and LED layout editor, screen ambilight and audio visualizer (only after consent; pictures and sound stay in memory)
 - **[Cooling](docs/manual/cooling.md)** (new in 1.2): own control of the TL fans on the fan controller and of a pump (if present) as a wiring plan of sensors, curves and outputs, manual mode, calibration, presets. The pump never runs below 30 % and is never switched off; alarm, guard process on crash
 - **[Scenes and automation](docs/manual/scenes.md):** scenes, rotation, scene switch while gaming (game detection by FPS measurement)
-- **[Sensors](docs/manual/sensors.md)** and **[API and MCP](docs/manual/api-mcp.md):** everything LibreHardwareMonitor knows; local API and MCP server (both off by default), rights per program, AI connection with one click
+- **[Sensors](docs/manual/sensors.md)** and **[API and MCP](docs/manual/api-mcp.md):** everything LibreHardwareMonitor knows; local API and MCP server (both off by default), rights per program, AI connection with one click, game faces for games and launchers
 - Permanent writes to devices (start image, serial number) are optional and off by default; CaseHUD never installs firmware. Display, lighting and cooling can be switched off individually
 
 ### Quick start
@@ -122,9 +149,88 @@ Tested: UNI FAN TL LCD, Universal Screen 8.8". Experimental, testers wanted: Hyd
 
 **Tested hardware:** see [Getestete Hardware](#getestete-hardware) above. Report your own tests in an issue; issues and pull requests in English are welcome.
 
+### For developers: your own faces
+
+A face is a temporary design a game or launcher shows on the displays through the local API, together with the values it sends for it. The full reference is in [docs/API.md](docs/API.md#faces), an [example](#faces-beispiel--faces-example) is below.
+
+**Use of the interface:** any program, commercial games and launchers included, may send faces to CaseHUD through the API free of charge and without asking the author. This covers that only: CaseHUD itself stays under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+**Requirement:** the API is switched on in CaseHUD under **Settings → Interfaces** (Expert mode). It is off by default and reachable on `127.0.0.1` only. The program reads the port from `api.json`.
+
+**Flow:**
+
+1. Pair with `POST /api/v1/pair` and the right `faces`; the user confirms in the CaseHUD window.
+2. Register the face with `PUT /api/v1/faces/{id}`.
+3. Send values with `POST /api/v1/faces/{id}/values` about once a second, also while the face is hidden.
+4. End it with `DELETE /api/v1/faces/{id}`.
+
+**Rules:**
+
+- The user decides on consent and displays and can hide a face at any time.
+- One face per program, 8 in all.
+- The lease is 2 to 30 s (default 5 s); without new values the face ends.
+- A face is redrawn every 250 to 10000 ms (default 1000), while a game runs at most 4 pictures per second.
+- Limits: `PUT` 1 per second and program, values 4 calls per second and face; on `429 too_fast` try again after 1 s.
+- A cooling alarm comes first: the face makes way and returns by itself afterwards.
+- The right `faces` gives no access to cooling or lighting. There are no faces through MCP.
+- Store the token safely and reuse it instead of pairing at every start.
+- An older CaseHUD has no faces (`400`, `404` or `405`): do not retry then, go on without a face.
+
 ### Network and privacy
 
 No cloud, no account, no telemetry. Network use: update notice (`api.github.com`, daily, can be switched off) and update install (on click only, signed checksums); community gallery/library (`raw.githubusercontent.com/kewe87/CaseHUD-Library`, on demand); firmware check (`lian-li.com`, off by default, the manufacturer sees your IP address); AWTRIX search (UDP 4210/4211, local network, on demand); local API and MCP (`127.0.0.1` only, token protected, off by default). See [SECURITY.md](SECURITY.md).
+
+---
+
+## Faces-Beispiel / Faces example
+
+PowerShell mit `curl.exe`, aus / from [docs/API.md](docs/API.md#faces). `ID` und/and `TOKEN` sind Platzhalter / are placeholders.
+
+`pair.json`:
+
+```json
+{ "name": "Demo Launcher", "scopes": ["faces"] }
+```
+
+`face.json`:
+
+```json
+{
+  "name": "Demo Launcher",
+  "game": "Example Game",
+  "leaseSeconds": 10,
+  "layouts": {
+    "bar": {
+      "width": 1920,
+      "height": 480,
+      "widgets": [
+        { "type": "value", "x": 0, "y": 0, "w": 640, "h": 480, "label": "FPS", "source": "Face/real_fps" },
+        { "type": "text", "x": 640, "y": 0, "w": 640, "h": 480, "source": "Face/upscaling", "text": "-", "size": 96 },
+        { "type": "value", "x": 1280, "y": 0, "w": 640, "h": 480, "label": "GPU", "source": "Temperatures/GPU Core" }
+      ]
+    }
+  }
+}
+```
+
+`values.json`:
+
+```json
+{ "values": [
+  { "id": "real_fps", "value": 38.8, "unit": "fps" },
+  { "id": "upscaling", "text": "Balanced" }
+] }
+```
+
+```powershell
+$port = (Get-Content "$env:APPDATA\casehud\api.json" -Raw | ConvertFrom-Json).port
+curl.exe -s -i -X POST "http://127.0.0.1:$port/api/v1/pair" -H "Content-Type: application/json" --data-binary "@pair.json"
+curl.exe -s "http://127.0.0.1:$port/api/v1/pair/ID"
+$token = "TOKEN"
+curl.exe -s -i -X PUT "http://127.0.0.1:$port/api/v1/faces/game" -H "X-Token: $token" --data-binary "@face.json"
+curl.exe -s -i -X POST "http://127.0.0.1:$port/api/v1/faces/game/values" -H "X-Token: $token" --data-binary "@values.json"
+curl.exe -s -i -X DELETE "http://127.0.0.1:$port/api/v1/faces/game" -H "X-Token: $token"
+```
 
 ---
 

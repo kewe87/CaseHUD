@@ -234,8 +234,9 @@ func IsExperimental(p Panel) bool {
 }
 
 // Discover finds and initialises every panel of the enabled drivers. A
-// family that fails doesn't hide the others; errors are only returned when
-// nothing was found.
+// family that fails doesn't hide the others: the panels found come back
+// together with the joined errors, so the caller has to use (or close) them
+// even if err is not nil.
 func Discover() ([]Panel, error) {
 	var out []Panel
 	var errs []error
@@ -246,10 +247,7 @@ func Discover() ([]Panel, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", d.ID, err))
 		}
 	}
-	if len(out) == 0 {
-		return nil, errors.Join(errs...)
-	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 // DiscoverSensors opens the read-only devices of the enabled sensor drivers.

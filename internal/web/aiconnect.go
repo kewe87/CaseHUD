@@ -104,7 +104,7 @@ func aiFail(w http.ResponseWriter, err error) {
 func (s *Server) revokeAI(appID, keep string) {
 	for _, c := range s.acc().List() {
 		if c.Interface == access.MCP && c.App == appID && c.ID != keep {
-			_ = s.acc().Revoke(c.ID)
+			_ = s.revoke(c.ID)
 		}
 	}
 }
@@ -156,6 +156,10 @@ func (s *Server) aiRoutes(api *http.ServeMux) {
 		}
 		if !body.Scope.Valid() { // "system" is never offered here
 			fail(w, http.StatusBadRequest, access.ErrBadScope)
+			return
+		}
+		if body.Scope == access.Faces {
+			fail(w, http.StatusBadRequest, access.ErrFacesMCP)
 			return
 		}
 		id := r.PathValue("id")

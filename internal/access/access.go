@@ -28,6 +28,10 @@ const (
 	Read Scope = "read"
 	// Control also allows the requests that change something.
 	Control Scope = "control"
+	// Faces only allows showing faces: a program with it can neither read nor
+	// change anything else. It exists for the API interface only and never
+	// comes with the system right.
+	Faces Scope = "faces"
 )
 
 // SystemRight is the name of the third right, "system": ending CaseHUD and
@@ -36,11 +40,12 @@ const (
 const SystemRight = "system"
 
 // Valid tells a known scope.
-func (s Scope) Valid() bool { return s == Read || s == Control }
+func (s Scope) Valid() bool { return s == Read || s == Control || s == Faces }
 
-// Allows tells whether a client with scope s may do what needs scope need.
+// Allows tells whether a client with scope s may do what needs scope need:
+// control includes everything, the others only themselves.
 func (s Scope) Allows(need Scope) bool {
-	return s == Control && need.Valid() || s == Read && need == Read
+	return s.Valid() && need.Valid() && (s == Control || s == need)
 }
 
 // Interface is the door a client came through. The API and MCP switches of the
@@ -75,6 +80,8 @@ var (
 	ErrBadName        = errors.New("the name is empty")
 	ErrBadScope       = errors.New("unknown scope")
 	ErrReservedName   = errors.New("this name is reserved for the AI connection")
+	ErrFacesMCP       = errors.New("the faces right exists only for the API interface")
+	ErrNotAsked       = errors.New("faces can only be given to a program that asked for faces or control, and a program that asked for faces can only be given faces")
 )
 
 // reservedName tells a name that looks like an MCP connection set up by
@@ -227,6 +234,9 @@ func Open(path string, write WriteFunc) (*Manager, error) {
 		if err != nil || len(raw) != sha256.Size || !c.Scope.Valid() || !c.Interface.Valid() || c.ID == "" {
 			continue
 		}
+		if c.Scope == Faces && c.Interface == MCP {
+			continue
+		}
 		c.System = c.System && c.Scope == Control
 		e := &entry{Client: Client{ID: c.ID, Name: cleanName(c.Name), Scope: c.Scope, Interface: c.Interface, System: c.System, App: c.App,
 			Remember: true, Created: c.Created, LastUsed: c.LastUsed}, flushed: c.LastUsed, gone: make(chan struct{})}
@@ -284,9 +294,12 @@ func (m *Manager) Pair(name string, want Scope, via Interface, system bool) (Req
 		return Request{}, ErrBadName
 	case !want.Valid() || !via.Valid():
 		return Request{}, ErrBadScope
+	case want == Faces && via == MCP:
+		return Request{}, ErrFacesMCP
 	case via != MCP && reservedName(name):
 		return Request{}, ErrReservedName
 	}
+	system = system && want != Faces
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.gc()
@@ -355,8 +368,14 @@ func (m *Manager) Decide(id string, allow bool, scope Scope, system, remember bo
 		return ErrNotFound
 	}
 	if allow {
-		if !scope.Valid() {
+		switch {
+		case !scope.Valid():
 			return ErrBadScope
+		case scope == Faces && p.Interface == MCP:
+			return ErrFacesMCP
+		// Faces is not "lower" than read: neither turns into the other.
+		case (scope == Faces || p.Scope == Faces) && !p.Scope.Allows(scope):
+			return ErrNotAsked
 		}
 		tok, err := newSecret(32)
 		if err != nil {
@@ -415,6 +434,8 @@ func (m *Manager) MintApp(app, name string, scope Scope, system bool, via Interf
 		return "", "", ErrBadName
 	case !scope.Valid() || !via.Valid():
 		return "", "", ErrBadScope
+	case scope == Faces && via == MCP:
+		return "", "", ErrFacesMCP
 	case app == "" && via != MCP && reservedName(name):
 		return "", "", ErrReservedName
 	}
@@ -522,6 +543,16 @@ func (m *Manager) SetScope(id string, scope Scope) error {
 	e := m.clients[id]
 	if e == nil {
 		return ErrNotFound
+	}
+	if scope == Faces && e.Interface == MCP {
+		return ErrFacesMCP
+	}
+	if e.Scope.Allows(Read) && !scope.Allows(Read) {
+		// The open streams of a program that may no longer read end, as on a
+		// revocation; the program itself stays.
+		close(e.gone)
+		e.gone = make(chan struct{})
+		e.Gone = e.gone
 	}
 	e.Scope = scope
 	if scope != Control {

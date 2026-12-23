@@ -271,6 +271,25 @@ func TestMCPApiCall(t *testing.T) {
 	}
 }
 
+// The server's real refusal of the faces routes gets the tool's own text: not
+// from the window either. Every other refusal names the window.
+func TestMCPSaysWhereFacesComeFrom(t *testing.T) {
+	s, ts := testServer(t)
+	_, call := pairedMCP(t, s, ts, "control", false)
+	for _, args := range []string{
+		`{"method":"GET","path":"/api/v1/faces"}`,
+		`{"method":"PUT","path":"/api/v1/faces/a","body":{}}`,
+		`{"method":"POST","path":"/api/v1/faces/a/values","body":{}}`,
+		`{"method":"DELETE","path":"/api/v1/faces/a"}`,
+	} {
+		_, err := call("api_call", args)
+		if err == nil || !strings.HasPrefix(err.Error(), "not_for_mcp: ") || !strings.Contains(err.Error(), "Faces zeigen Spiele und Launcher über die API") ||
+			strings.Contains(err.Error(), "CaseHUD window") {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+}
+
 // What the user has not granted is refused by CaseHUD, and the tool says where
 // to grant it.
 func TestMCPWithoutControl(t *testing.T) {
@@ -296,7 +315,7 @@ func TestMCPWithoutControl(t *testing.T) {
 		"api_call":                `{"method":"PATCH","path":"/api/v1/settings","body":{"fahrenheit":true}}`,
 	} {
 		_, err := call(name, args)
-		if err == nil || !strings.Contains(err.Error(), "insufficient_scope") || !strings.Contains(err.Error(), "Einstellungen > Zugriffe") || !strings.Contains(err.Error(), "Settings > Access") {
+		if err == nil || !strings.Contains(err.Error(), "insufficient_scope") || !strings.Contains(err.Error(), "Einstellungen > Zugänge") || !strings.Contains(err.Error(), "Settings > Access") {
 			t.Errorf("%s with read: %v", name, err)
 		}
 	}

@@ -7,13 +7,44 @@ import (
 	"testing"
 
 	"github.com/kewe87/casehud/internal/metrics"
+	"github.com/kewe87/casehud/internal/panel"
 )
 
 // The tests expect German unless they say otherwise, whatever language the
 // machine they run on uses.
+//
+// No test opens a real device or talks to the running sensor service: the
+// discovery finds nothing, the sensor values are made up, and neither the boot
+// state of the LED ring nor the notice about a game is sent. Tests that need
+// more replace these.
 func TestMain(m *testing.M) {
 	systemLanguage = func() string { return "de" }
+	discoverPanels = func() ([]panel.Panel, error) { return nil, nil }
+	discoverSensors = func() ([]panel.SensorDevice, error) { return nil, nil }
+	ringBootSend = func(string, uint8, uint8, uint8) error { return nil }
+	newSensorProvider = func(Config, metrics.Provider) metrics.Provider { return metrics.NewMock() }
+	openGamingLine = func() gamingLine { return noGamingLine{} } // the made-up values include a frame rate
 	os.Exit(m.Run())
+}
+
+type noGamingLine struct{}
+
+func (noGamingLine) Notice(bool) error { return nil }
+
+// The real provider polls the sensor service; no test engine may get one.
+func TestNoLiveSensorProviderInTests(t *testing.T) {
+	// Building a provider queries nothing. Checked first: if it is the real
+	// one, no engine must be started with it.
+	p := (&Engine{}).providerFor(Config{})
+	if _, live := p.(*metrics.Multi); live {
+		t.Fatal("tests build the real sensor provider")
+	}
+	e := startEngine(t, true) // not a demo
+	e.prov.mu.Lock()
+	defer e.prov.mu.Unlock()
+	if _, mock := e.prov.p.(*metrics.Mock); !mock {
+		t.Fatalf("a test engine runs on %T", e.prov.p)
+	}
 }
 
 func TestLanguageFollowsTheSystemUntilChosen(t *testing.T) {

@@ -85,6 +85,18 @@ Das Universal Screen 8.8" (1920×480) lässt sich in Felder aufteilen. Jedes Fel
 
 Eigene Layouts: **Designs → Layouts → Neues Layout**. Änderungen an einem Layout gelten für alle Displays, die es nutzen. Wird ein Layout gelöscht, behalten die Displays die Felder als eigene Aufteilung.
 
+## Game-Faces
+
+Ein Spiel oder Launcher kann über die [API](api-mcp.md) vorübergehend ein eigenes Bild auf deine Displays legen, ein Face, und dazu Werte schicken. Deine Display-Einstellungen bleiben bestehen; endet das Face, erscheint wieder der normale Inhalt.
+
+- **Erlauben:** Bei einem Programm, das nur Faces anfragt, wählst du in der Zugriffsanfrage **Nur Faces** oder **Ablehnen**. Bei einem Programm mit **Steuern** fragt CaseHUD beim ersten Face im Fenster nach: **Erlauben** oder **Ablehnen**.
+- **Merken:** Nur ein mit **Merken** erteilter Zugriff bleibt, samt deiner Entscheidung, nach einem Neustart erhalten.
+- **Displays wählen:** **Einstellungen → Zugänge**, beim Programm den Schalter **Game-Faces** und darunter die Displays. Vorausgewählt sind die Balkendisplays. Ohne Auswahl geht der Schalter aus. Ein Display auf **Aus** zeigt kein Face.
+- **Ausblenden:** Die Display-Karte zeigt „Face von …“. In der Seitenleiste blendet **Ausblenden** das Face aus, bis das Programm es beendet und neu anmeldet.
+- **Kühlungsalarm:** Bei einem Alarm der Kühlung verschwindet das Face; danach kommt es von selbst zurück, solange das Programm weiter sendet.
+
+Vom Face selbst wird nichts gespeichert, nur deine Entscheidung.
+
 ## Pixeluhren
 
 Am Ende des Reiters **Displays**: Gruppe **Pixeluhren**. CaseHUD zeigt CPU, GPU, Kühlmittel (falls vorhanden) oder FPS als Apps auf AWTRIX-Uhren im Netzwerk. Unterstützt: Ulanzi TC001 (AWTRIX 3 oder AWTRIX NG) und TC002 (AWTRIX NG). Das Modell wird erkannt, Icons und Schrift werden angepasst. Die Apps werden beim Beenden von CaseHUD entfernt.

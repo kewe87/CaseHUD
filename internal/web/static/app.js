@@ -134,6 +134,7 @@ async function refresh() {
 function renderAll() {
   renderModules(); renderStatus(); renderPanels(); renderArrange(); renderDesigns(); renderLayouts(); renderMedia(); renderSettings(); if (typeof renderDevices === "function") renderDevices(); if (typeof coolRelang === "function") coolRelang(); loadRotation();
   if (drawerId) renderDisplayDrawer();
+  if (typeof renderFaces === "function") renderFaces(); // the question follows the language
 }
 
 const designById = (id) => state.designs.find((d) => d.id === id);
@@ -282,8 +283,9 @@ function renderPanels() {
   $("#no-panels").hidden = n > 0;
   $("#panel-count").textContent = n ? t("panels.connected", { n }) : "";
   const se = $("#scan-error");
-  se.hidden = !((state.scanError && !n) || state.rescanGaveUp);
-  se.textContent = (state.scanError && !n ? state.scanError + " " : "") + (state.rescanGaveUp ? t("scan.gaveup") : "");
+  se.hidden = !(state.scanError || state.rescanGaveUp);
+  // One message per line: scanError joins several failures with newlines (#scan-error keeps them).
+  se.textContent = [state.scanError, state.rescanGaveUp && t("scan.gaveup")].filter(Boolean).join("\n");
 
   const rank = (g) => (g.tl ? 0 : g.panels.every(isWideP) ? 2 : 1);
   for (const g of panelGroups().sort((a, b) => rank(a) - rank(b))) { // stable: ports stay in order
@@ -300,6 +302,7 @@ function renderPanels() {
     }
     box.append(head, el("div", { class: "grid panels" }, g.panels.map(panelCard)));
   }
+  if (typeof renderFaceMarks === "function") renderFaceMarks();
 }
 
 // Wide panels (the 1920x480 bar) keep their real aspect ratio everywhere.
@@ -334,6 +337,7 @@ function panelCard(p) {
       el("div", { class: "panel-name" }, shortName(p), p.experimental ? el("span", { class: "badge exp", title: t("dev.exp.hint") }, t("dev.exp.badge")) : null),
       el("div", { class: "panel-meta" }, `${p.width}×${p.height}` + (shortName(p) === p.name.replace(/ \(.*\)$/, "") ? "" : ` · ${p.name.replace(/ \(.*\)$/, "")}`))),
     el("span", { class: "content-pill" + (cfg.mode === "off" ? " off" : ""), title: contentLabel(cfg) }, contentLabel(cfg)),
+    el("span", { class: "content-pill face-mark", "data-face-panel": p.id, hidden: true }), // filled by renderFaceMarks
     p.error ? el("div", { class: "panel-error" }, p.error) : null);
 }
 
@@ -653,6 +657,7 @@ function closeDisplayDrawer() {
   const id = drawerId;
   const inside = !document.activeElement || document.activeElement === document.body || $("#drawer").contains(document.activeElement);
   drawerId = null;
+  if (typeof clearDrawerFace === "function") clearDrawerFace();
   $("#drawer").hidden = true;
   $("#scrim").hidden = true;
   document.body.classList.remove("drawer-open");
@@ -681,6 +686,7 @@ function renderDisplayDrawer() {
   const p = state.panels.find((x) => x.id === drawerId);
   if ($("#dr-content").dataset.for !== drawerId) { delete $("#dr-content").dataset.scrolled; $("#dr-content").dataset.for = drawerId; }
   if (!p) { closeDisplayDrawer(); return; }
+  if (typeof renderDrawerFace === "function") renderDrawerFace();
   // The drawer works on the display's own config object: every change goes
   // through setPanel, which updates it at once and sends only that change.
   const cfg = p.config;

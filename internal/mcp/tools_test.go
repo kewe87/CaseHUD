@@ -130,6 +130,40 @@ func TestCuratedToolsRefuseBadArguments(t *testing.T) {
 
 func asInvalid(err error, target *invalidParamsError) bool { return errors.As(err, target) }
 
+// The faces routes are refused for MCP, so neither the refusal nor the reference
+// may send a model anywhere else to use them.
+func TestFacesAreNotOfferedToMCP(t *testing.T) {
+	refusal := func(msg string) string {
+		body, _ := json.Marshal(map[string]any{"error": map[string]any{"code": "not_for_mcp", "message": msg}})
+		return (&API{}).refused(403, body).Error()
+	}
+	faces := refusal(FacesNotForMCP)
+	if !strings.Contains(faces, FacesNotForMCP) || strings.Contains(faces, "CaseHUD window") || strings.Contains(faces, "CaseHUD-Fenster") {
+		t.Errorf("faces: %s", faces)
+	}
+	for _, msg := range []string{"quitting, updating and opening the window are not available through MCP", "faces of another kind"} {
+		other := refusal(msg)
+		if !strings.Contains(other, "only possible in the CaseHUD window") || !strings.Contains(other, "nur im CaseHUD-Fenster") {
+			t.Errorf("other: %s", other)
+		}
+	}
+
+	doc := map[string]any{"info": map[string]any{"version": "1"}, "paths": map[string]any{
+		"/api/v1/status":     map[string]any{"get": map[string]any{"summary": "State", "x-scope": "read"}},
+		"/api/v1/faces":      map[string]any{"get": map[string]any{"summary": "The program's faces", "x-scope": "faces"}},
+		"/api/v1/faces/{id}": map[string]any{"put": map[string]any{"summary": "Register a face", "x-scope": "faces"}},
+	}}
+	list := specView(doc, "", "")
+	if !strings.Contains(list, "/api/v1/status") || strings.Contains(list, "[faces]") || !strings.Contains(list, facesRefused) {
+		t.Errorf("list: %s", list)
+	}
+	for _, path := range []string{"/api/v1/faces", "faces/{id}", "/api/v1/faces/{id}"} {
+		if got := specView(doc, path, ""); got != facesRefused {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+}
+
 func TestSpecViewIsCompactAndResolvesSchemas(t *testing.T) {
 	doc := map[string]any{
 		"info": map[string]any{"version": "1 (test)"},
@@ -163,16 +197,16 @@ func TestSpecViewIsCompactAndResolvesSchemas(t *testing.T) {
 }
 
 func TestInstructionsNameAllAreasAndTheRules(t *testing.T) {
-	for _, want := range []string{"cooling", "lighting", "displays", "30 %", "api_call", "api_spec", "insufficient_scope", "Zugriffe", "Access", "cooling_calibrate", "confirm"} {
-		if want == "Zugriffe" {
+	for _, want := range []string{"cooling", "lighting", "displays", "30 %", "api_call", "api_spec", "insufficient_scope", "Zugänge", "Access", "cooling_calibrate", "confirm"} {
+		if want == "Zugänge" {
 			continue // the German name is in the error texts
 		}
 		if !strings.Contains(instructions, want) && !strings.Contains(strings.ToLower(instructions), strings.ToLower(want)) {
 			t.Errorf("instructions do not mention %q", want)
 		}
 	}
-	for _, msg := range []string{msgNoControl, msgNoSystem} {
-		if !strings.Contains(msg, "Einstellungen > Zugriffe") || !strings.Contains(msg, "Settings > Access") {
+	for _, msg := range []string{msgNoControl, msgNoSystem, msgConfirm} {
+		if !strings.Contains(msg, "Einstellungen > Zugänge") || !strings.Contains(msg, "Settings > Access") {
 			t.Errorf("%s", msg)
 		}
 	}

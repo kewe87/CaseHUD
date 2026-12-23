@@ -254,7 +254,7 @@ func TestDeniedAndRevoked(t *testing.T) {
 func TestMCPSwitchOffAndReadOnlyAreExplained(t *testing.T) {
 	cases := map[string]string{
 		"mcp_disabled":       "turned off in CaseHUD",
-		"insufficient_scope": "Einstellungen > Zugriffe",
+		"insufficient_scope": "Einstellungen > Zugänge",
 	}
 	for code, want := range cases {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

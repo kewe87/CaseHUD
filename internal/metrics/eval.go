@@ -42,6 +42,10 @@ func Eval(p Provider, source string) (Reading, bool) {
 	return out, true
 }
 
+// Terms splits source into the terms Eval combines; one without " + " and " - "
+// is a single term. Each may still list "|" alternatives.
+func Terms(source string) []string { return exprOp.Split(source, -1) }
+
 // IsDifference reports whether source subtracts readings ("A - B").
 func IsDifference(source string) bool {
 	for _, m := range exprOp.FindAllStringSubmatch(source, -1) {

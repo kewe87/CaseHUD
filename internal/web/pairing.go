@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"errors"
+	"io"
 	"log"
 	"mime"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/kewe87/casehud/internal/access"
+	"github.com/kewe87/casehud/internal/mcp"
 )
 
 // Who a request of the public API comes from.
@@ -61,9 +64,61 @@ func (s *Server) acc() *access.Manager {
 		if err != nil {
 			log.Println("access:", err)
 		}
-		s.accMgr = m
+		s.accMgr, s.accErr = m, err
 	})
 	return s.accMgr
+}
+
+// revoke ends the access of a paired program and with it its faces and the
+// user's consent for them.
+func (s *Server) revoke(id string) error {
+	if err := s.acc().Revoke(id); err != nil {
+		return err
+	}
+	s.Engine.DropFaces(id) // id is not empty here: "" would end all faces
+	if err := s.Engine.DeleteFaceConsent(id); err != nil {
+		log.Println("access: the consent for faces could not be removed:", err)
+	}
+	return nil
+}
+
+// endAPIFaces ends the faces of the programs the API switch shuts out: those of
+// the standard access and of the paired programs of the API.
+func (s *Server) endAPIFaces() {
+	faces := s.Engine.Faces("")
+	if len(faces) == 0 { // the usual case; the list of programs stays unread
+		return
+	}
+	out := map[string]bool{defaultClientID: true}
+	for _, c := range s.acc().List() {
+		out[c.ID] = c.Interface == access.API
+	}
+	for _, f := range faces {
+		if out[f.Owner] {
+			s.Engine.DropFaces(f.Owner)
+		}
+	}
+}
+
+// PruneFaceConsents drops the stored consents of programs that are gone, as
+// those not remembered are after a restart. Call it once at start, after
+// AccessFile is set. A list that was not read (none, or a broken file) says
+// nothing about who is gone, so nothing is dropped then.
+func (s *Server) PruneFaceConsents() {
+	if s.AccessFile == "" {
+		return
+	}
+	m := s.acc()
+	if s.accErr != nil {
+		return
+	}
+	known := []string{defaultClientID}
+	for _, c := range m.List() {
+		known = append(known, c.ID)
+	}
+	if err := s.Engine.PruneFaceConsents(known); err != nil {
+		log.Println("access: old consents for faces could not be removed:", err)
+	}
 }
 
 // FlushAccess writes what is still unsaved of the paired programs (call it
@@ -119,6 +174,20 @@ func (s *Server) authenticate(tok string) (id v1Identity, end []<-chan struct{},
 	return id, append(end, c.Gone), true, "", ""
 }
 
+// tokenRefusal is the code and text for a token that authenticate did not let
+// in, "" for one it did. ok, code and msg are what authenticate returned.
+func (s *Server) tokenRefusal(ok bool, code, msg string) (string, string) {
+	switch {
+	case code != "":
+		return code, msg
+	case !ok && !s.Engine.APIEnabled() && !s.Engine.MCPEnabled():
+		return "api_disabled", "the API is switched off in the CaseHUD settings (Settings > Interfaces)"
+	case !ok:
+		return "unauthorized", "missing or wrong token"
+	}
+	return "", ""
+}
+
 // authV1 guards /api/v1/: right Host header, then the token of the window, the
 // token of api.json or the token of a paired program (X-Token header; ?t= only
 // for GET .../preview.png so <img> works). Pairing needs no token.
@@ -142,15 +211,8 @@ func (s *Server) authV1(next http.Handler) http.Handler {
 			tok = r.URL.Query().Get("t")
 		}
 		id, end, ok, code, msg := s.authenticate(tok)
-		switch {
-		case code != "":
+		if code, msg = s.tokenRefusal(ok, code, msg); code != "" {
 			apiFail(w, http.StatusForbidden, code, msg)
-			return
-		case !ok && !s.Engine.APIEnabled() && !s.Engine.MCPEnabled():
-			apiFail(w, http.StatusForbidden, "api_disabled", "the API is switched off in the CaseHUD settings (Settings > Interfaces)")
-			return
-		case !ok:
-			apiFail(w, http.StatusForbidden, "unauthorized", "missing or wrong token")
 			return
 		}
 		ctx := context.WithValue(r.Context(), identityKey{}, id)
@@ -180,24 +242,75 @@ func (s *Server) authV1(next http.Handler) http.Handler {
 	})
 }
 
-// mcpRefused names the routes a token of the MCP interface never reaches, as
-// the MCP server's api_call tool does not offer them either. The server
-// enforces it too, so a program that holds an MCP token cannot call them
+// mcpRefused names the routes a token of the MCP interface never reaches. The
+// server enforces it, so a program that holds an MCP token cannot call them
 // directly. The system routes are refused for MCP in scopeGate.
 var mcpRefused = map[string]string{
 	"GET /api/v1/events":   "the event stream is not available through MCP; poll status instead",
 	"DELETE /api/v1/token": "the token of an MCP connection is managed in the CaseHUD window",
+
+	"GET /api/v1/faces":              mcp.FacesNotForMCP,
+	"PUT /api/v1/faces/{id}":         mcp.FacesNotForMCP,
+	"POST /api/v1/faces/{id}/values": mcp.FacesNotForMCP,
+	"DELETE /api/v1/faces/{id}":      mcp.FacesNotForMCP,
+}
+
+// ownTokenRoutes are the routes a token for faces only reaches besides those of
+// scope faces: a program may always ask about its token and give it up. They
+// need "read" from everyone else.
+var ownTokenRoutes = map[string]bool{
+	"GET /api/v1/token":    true,
+	"DELETE /api/v1/token": true,
+}
+
+// lackingRight is the text of insufficient_scope for the request: what the
+// program has and what the route needs.
+func lackingRight(have access.Scope, need string, r *http.Request) string {
+	has := "this program has read access only"
+	if have == access.Faces {
+		has = "this program may only show faces"
+	}
+	switch need {
+	case scopeFaces:
+		has += "; the faces or control right is needed"
+	case scopeRead, scopeControl:
+		has += "; " + need + " access is needed"
+	default: // a route without a scope: nobody can grant it
+		return "this route is not open to programs: " + r.Method + " " + r.URL.Path
+	}
+	return has + " for " + r.Method + " " + r.URL.Path + " (the user can grant it in CaseHUD > Settings > Access)"
+}
+
+// lackingSystem is the text for a system route. That right only exists with
+// control, so a program without control is told both.
+func lackingSystem(have access.Scope, r *http.Request) string {
+	what := "this program lacks the system right (quit, update); the user can grant it"
+	if have != access.Control {
+		what = "this program lacks the system right (quit, update) and control access, which that right needs too; the user can grant both"
+	}
+	return what + " in CaseHUD > Settings > Access for " + r.Method + " " + r.URL.Path
 }
 
 // scopeGate answers a request whose caller lacks the scope the route needs with
 // 403 insufficient_scope, and logs each request that changes something with the
-// name of the caller. It runs before the area gate, so a program without the
-// right is told so whatever the state of the areas.
+// name of the caller. A route without a scope is refused to everyone. It runs
+// before the area gate, so a program without the right is told so whatever the
+// state of the areas.
 func (s *Server) scopeGate(m *http.ServeMux, scopes map[string]string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, pattern := m.Handler(r)
-		need := scopes[pattern]
-		if need == "" || need == scopePublic {
+		need, isRoute := scopes[pattern]
+		if !isRoute {
+			// 404 or 405. The area check would tell a program for faces only
+			// which areas are on.
+			if id, _ := identityOf(r); id.Scope == access.Faces {
+				m.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		if need == scopePublic {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -218,10 +331,10 @@ func (s *Server) scopeGate(m *http.ServeMux, scopes map[string]string, next http
 		}
 		switch {
 		case need == scopeSystem && (!id.System || id.Scope != access.Control):
-			apiFail(w, http.StatusForbidden, "insufficient_scope", "this program lacks the system right (quit, update); the user can grant it in CaseHUD > Settings > Access for "+r.Method+" "+r.URL.Path)
+			apiFail(w, http.StatusForbidden, "insufficient_scope", lackingSystem(id.Scope, r))
 			return
-		case need != scopeSystem && !id.Scope.Allows(access.Scope(need)):
-			apiFail(w, http.StatusForbidden, "insufficient_scope", "this program has read access only; control access is needed for "+r.Method+" "+r.URL.Path+" (the user can grant it in CaseHUD > Settings > Access)")
+		case need != scopeSystem && !id.Scope.Allows(access.Scope(need)) && !(id.Scope == access.Faces && ownTokenRoutes[pattern]):
+			apiFail(w, http.StatusForbidden, "insufficient_scope", lackingRight(id.Scope, need, r))
 			return
 		}
 		if need == scopeControl || need == scopeSystem {
@@ -245,9 +358,24 @@ func pairGuard(w http.ResponseWriter, r *http.Request) bool {
 
 // v1Pair registers a request for access. The user decides in the window.
 func (s *Server) v1Pair(w http.ResponseWriter, r *http.Request) {
+	// No token is needed here, so the body is small and has to come soon; the
+	// deadline also bounds what the server reads of a request it refused.
+	arrived := s.bodyDeadline(w)
 	if !pairGuard(w, r) {
 		return
 	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPairBody))
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			tooLarge(w, tooBig.Limit)
+		} else {
+			badRequest(w, "the body could not be read")
+		}
+		return
+	}
+	arrived()
+	r.Body = io.NopCloser(bytes.NewReader(body))
 	var req v1PairRequest
 	if !decodeBody(w, r, &req) {
 		return
@@ -268,18 +396,31 @@ func (s *Server) v1Pair(w http.ResponseWriter, r *http.Request) {
 		apiFail(w, http.StatusForbidden, "mcp_disabled", "the MCP interface is switched off in the CaseHUD settings (Settings > Interfaces)")
 		return
 	}
-	want, system := access.Read, false
+	var read, control, faces, system bool
 	for _, sc := range req.Scopes {
 		switch sc {
 		case string(access.Read):
+			read = true
 		case string(access.Control):
-			want = access.Control
+			control = true
+		case string(access.Faces):
+			faces = true
 		case access.SystemRight:
 			system = true
 		default:
-			badRequest(w, "scopes may contain read, control and system")
+			badRequest(w, "scopes may contain read, control, faces and system")
 			return
 		}
+	}
+	want := access.Read
+	switch {
+	case control: // includes faces
+		want = access.Control
+	case faces && (read || system):
+		badRequest(w, "faces does not go together with read or system: ask for faces alone, or for control")
+		return
+	case faces:
+		want = access.Faces
 	}
 	pr, err := s.acc().Pair(req.Name, want, via, system)
 	var rate *access.RateError
@@ -294,7 +435,7 @@ func (s *Server) v1Pair(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, access.ErrFull):
 		apiFail(w, http.StatusConflict, "limit_reached", err.Error())
 		return
-	case errors.Is(err, access.ErrBadName), errors.Is(err, access.ErrBadScope), errors.Is(err, access.ErrReservedName):
+	case errors.Is(err, access.ErrBadName), errors.Is(err, access.ErrBadScope), errors.Is(err, access.ErrReservedName), errors.Is(err, access.ErrFacesMCP):
 		badRequest(w, "%v", err)
 		return
 	case err != nil:
@@ -351,7 +492,7 @@ func (s *Server) v1RevokeToken(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "only the token of a paired program can be given up here")
 		return
 	}
-	if err := s.acc().Revoke(id.ID); err != nil {
+	if err := s.revoke(id.ID); err != nil {
 		notFound(w, "%v", err)
 		return
 	}

@@ -137,6 +137,9 @@ func (s *Server) SyncAPI() {
 		s.pairGen = make(chan struct{})
 	}
 	s.apiMu.Unlock()
+	if !on {
+		s.endAPIFaces()
+	}
 	if s.APIFileDir == "" {
 		return
 	}
@@ -181,6 +184,7 @@ func (s *Server) RenewClientToken() error {
 	}
 	s.clientGen = make(chan struct{})
 	s.apiMu.Unlock()
+	s.Engine.DropFaces(defaultClientID) // whoever held the old token; the consent stays
 	if s.APIFileDir != "" {
 		s.writeAPIFile()
 	}

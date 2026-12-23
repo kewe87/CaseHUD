@@ -404,6 +404,7 @@ func areaOf(method, path string) string {
 		return "lighting"
 	case strings.HasPrefix(p, "panels/") && (method == http.MethodPatch || strings.HasSuffix(p, "/identify")),
 		strings.HasPrefix(p, "layouts/"), // they refresh the displays that use them
+		isFaceWrite(method, path),        // ending a face stays possible
 		p == "identify", p == "sets/apply", p == "power", p == "gaming", p == "awtrix",
 		p == "rotation" || p == "rotation/next", p == "automation",
 		strings.HasPrefix(p, "scenes/") && strings.HasSuffix(p, "/activate"):

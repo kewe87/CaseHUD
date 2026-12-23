@@ -19,6 +19,9 @@ type Reading struct {
 	Path  string  // human path, e.g. "NVIDIA GeForce RTX 4080/Temperatures/GPU Core"
 	Value float64 // numeric value
 	Unit  string  // "°C", "%", "RPM", ...
+	// Text is a reading in words, e.g. a mode name; text widgets show it. It is
+	// not part of the sensor API.
+	Text string `json:"-"`
 	// Age is how long before it was delivered the value was read from the hardware,
 	// if the source says so (AgeKnown). Most sources do not.
 	Age      time.Duration `json:"-"`

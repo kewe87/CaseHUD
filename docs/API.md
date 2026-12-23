@@ -133,7 +133,7 @@ except the window's own:
 
 | token | where it comes from | rights |
 |---|---|---|
-| paired program | `POST /pair`, answered by the user, see [Pairing](#pairing) | `read` or `control`, plus `system` if the user ticked it |
+| paired program | `POST /pair`, answered by the user, see [Pairing](#pairing) | `read` or `control`, plus `system` if the user ticked it; or `faces` alone, see [Faces](#faces) |
 | "Standard-Zugang" | `token` in `api.json` | `control` and `system`; it existed before pairing, so programs that read `api.json` (CouchHUD) keep working |
 | the window's own token | `instance.url` | everything, for the window itself |
 
@@ -153,12 +153,14 @@ A program that has no token asks for one; the user answers in the CaseHUD window
 1. `POST /api/v1/pair` with `Content-Type: application/json`, no token:
    `{ "name": "My Program", "scopes": ["read", "control"] }` (`name` at most 40
    characters; `scopes` is what the program asks for, `["read"]` if left out;
-   `"system"` may be added, see [Scopes](#scopes)).
+   `"system"` may be added, see [Scopes](#scopes); `["faces"]` asks for [Faces](#faces) only; the body at most 16 KiB).
    Answer `202`: `{ "id": "…", "status": "pending", "expiresIn": 120, "poll": "/api/v1/pair/…" }`.
 2. CaseHUD shows "*name* möchte auf CaseHUD zugreifen" (and brings its window up if it
-   was closed). The user chooses **Nur lesen**, **Steuern** or **Ablehnen** and may tick
+   was closed). The user chooses **Nur lesen**, **Nur Faces**, **Steuern** or **Ablehnen** (only
+   the choices that fit the request are shown) and may tick
    **Merken**; with **Steuern** the box **Auch System erlauben (Beenden, Updates)**
-   is offered, unticked. The user can grant less than was asked, never more.
+   is offered, unticked. The user can grant less than was asked, never more. A program that asked for
+   `faces` can only get `faces`; one that asked for `control` may get `faces` only, so read `scope` in the answer.
 3. The program polls `GET /api/v1/pair/{id}` (no token, once per second is plenty):
    `{ "status": "pending" }`, then `{ "status": "denied" }` or
    `{ "status": "approved", "token": "…", "scope": "read", "system": false, "remembered": true }`.
@@ -171,7 +173,7 @@ A remembered token survives a restart of CaseHUD (stored as a SHA-256 hash in
 `access.json` in the data folder, with name, scope, creation and last use; the
 file is private to the user like `api.json`). A token that was not remembered
 works until CaseHUD quits. The user changes the rights or revokes a program under
-Einstellungen → Zugriffe; revoking ends the program's open event streams at once.
+Einstellungen → Zugänge; revoking ends the program's open event streams at once.
 The same list has **Erneuern** for the Standard-Zugang: it replaces the token in
 `api.json`.
 
@@ -191,10 +193,11 @@ name is refused with 400, so a program cannot pass for a connected AI app.
 | scope | allows |
 |---|---|
 | `read` | every `GET`, `POST /render`, `GET`/`DELETE /token` (`POST /render` takes `w` up to 2048, refuses a `bg=media:` background with 400, and answers 503 `busy` when two renders already run) |
-| `control` | also everything that changes state: `PATCH`, `PUT`, `DELETE` and the other `POST`s, except the `system` routes |
+| `control` | also everything that changes state: `PATCH`, `PUT`, `DELETE` and the other `POST`s, except the `system` routes. It includes `faces` |
+| `faces` | only the [Faces](#faces) routes and `GET`/`DELETE /token`; nothing can be read or changed besides. Not together with `read` or `system` (400), not for MCP |
 | `system` | a separate right, **not** implied by `control`, and only usable together with it (a read-only program never has it; lowering a program to `read` takes it away); off unless the user grants it: `POST /quit`, `POST /update/install`, `POST /update/check`, `POST /gui/open` |
 
-The user grants or takes back `system` per program under Einstellungen → Zugriffe → *Rechte ändern*; the
+The user grants or takes back `system` per program under Einstellungen → Zugänge → *Rechte ändern*; the
 change applies at once. A program without it gets 403 `insufficient_scope` on those four routes. The MCP
 server never asks for it. Entries of `access.json` from before the right existed have no `system`.
 The server checks `control` as well as `system` for these routes.
@@ -210,7 +213,7 @@ or off, and the areas/modules.
 
 `GET /api/v1/openapi.json` is the machine-readable description (OpenAPI 3.1) of
 every route: parameters, bodies, answers, and the scope each route needs
-(`x-scope`). It needs a token with at least `read`. The description is built from
+(`x-scope`). It needs a token with at least `read` (a `faces` token cannot fetch it). The description is built from
 the same types the server uses, and a test fails when a route and its description
 differ.
 
@@ -230,7 +233,8 @@ ends the open streams of MCP connections.
 **What MCP never reaches is enforced by the server too.** The `api_call` tool does not offer quit, update, opening
 the window, the event stream, pairing, or revoking the token; a token of the MCP interface is refused the same
 routes by the server (`POST /quit`, `/update/install`, `/update/check`, `/gui/open`, `GET /events`,
-`DELETE /token`: 403 `not_for_mcp`), whatever rights it has. A program that holds an MCP token and calls the API
+`DELETE /token`: 403 `not_for_mcp`), whatever rights it has. The [Faces](#faces) routes are refused the same way:
+faces come from games and launchers over the API. A program that holds an MCP token and calls the API
 directly gets no more than the tool would.
 
 **Revoked access.** After the user revokes an MCP access, its token is answered with 403 `revoked` (not
@@ -244,14 +248,14 @@ the window) and `api.json` (the token of the standard access, with control and s
 can do in CaseHUD. The restrictions for MCP tokens above guard the MCP path (an AI agent that calls tools), not a
 shell the same agent may also have. Treat an AI assistant that can run commands as the user as trusted with
 everything CaseHUD can do; the standard access and the window token stay, they are how local programs find
-CaseHUD. The standard access can be renewed (Zugriffe), and `api.json` disappears while the API is off.
+CaseHUD. The standard access can be renewed (Zugänge), and `api.json` disappears while the API is off.
 
 **Connecting.** Add the entry shown under Einstellungen → Schnittstellen to the MCP configuration of the
 assistant (`{"mcpServers": {"casehud": {"command": "<path>\casehud-cli.exe", "args": ["mcp"]}}}`), switch
 "MCP-Schnittstelle für KI-Assistenten" on, and call any tool: CaseHUD asks for the access in its window.
 Choose **Nur lesen** for an assistant that should only look, **Steuern** for one that may change things.
 A tool that needs a right the connection lacks answers `insufficient_scope` with the place where the
-user grants it (Einstellungen → Zugriffe → Rechte ändern); the MCP server never asks for `system`.
+user grants it (Einstellungen → Zugänge → Rechte ändern); the MCP server never asks for `system`.
 
 **Tools.** Reading: `status` (one-call summary of areas, displays, cooling state and alarm, lighting, scenes),
 `list_displays`, `list_sensors`, `list_designs`, `get_design`, `design_guide`, `render_design`, `cooling_status`,
@@ -315,7 +319,7 @@ found again by the id of the app (not by its name), so a program cannot take ove
 **Access for another program** (same section) creates a named token for a program that does not speak MCP:
 rights `read` or `control`, `system` only with an explicit checkbox. It shows the address
 (`http://127.0.0.1:<port>/api/v1/`) and the token once; the token is remembered like a paired one and can be
-revoked under Zugriffe. Creating one switches the API on.
+revoked under Zugänge. Creating one switches the API on.
 
 On the first start with a supported app installed and nothing connected, a one-time hint points to the section
 ("Nicht mehr anzeigen" switches it off for good).
@@ -331,24 +335,27 @@ Every error has the same shape:
 | HTTP | code | meaning |
 |---|---|---|
 | 400 | `bad_request` | invalid body, unknown field, value out of range |
+| 400 | `invalid_face` | a [face](#faces) or its values break a rule; the message is `field: reason` |
 | 403 | `unauthorized` | missing or wrong token |
-| 403 | `insufficient_scope` | the token is valid but lacks the scope the route needs (`control`, or the separate `system` right) |
+| 403 | `insufficient_scope` | the token is valid but lacks the scope the route needs (`read`, `control`, `faces`, or the separate `system` right) |
 | 403 | `mcp_disabled` | a token paired for MCP while the MCP switch is off |
-| 403 | `not_for_mcp` | a token of the MCP interface asked for quit, update, the window, the event stream or `DELETE /token` |
+| 403 | `not_for_mcp` | a token of the MCP interface asked for quit, update, the window, the event stream, `DELETE /token` or a faces route |
 | 403 | `revoked` | the token was taken away by the user (until CaseHUD forgets it) |
-| 403 | `forbidden` | wrong `Host` header |
+| 403 | `forbidden` | wrong `Host` header; or the window's own token wrote a face |
 | 403 | `api_disabled` | the API is switched off in the settings (no `api.json` exists) |
-| 404 | `not_found` | unknown endpoint, panel, design, scene or community design |
+| 404 | `not_found` | unknown endpoint, panel, design, scene, community design or live face |
 | 405 | `method_not_allowed` | the path exists but not with this method (`Allow` header lists the right ones) |
 | 409 | `conflict` | the request cannot be done in the current state (scene activation, update, see below) |
 | 409 | `area_off` | the request would change a core area that is switched off in the settings, see [Areas that are off](#areas-that-are-off) |
 | 409 | `cooling_off`, `unconfigured`, `blocked`, `busy`, `invalid_preset` | `POST /cooling/preset` cannot be done, see [`POST /api/v1/cooling/preset`](#post-apiv1coolingpreset) |
 | 400 | `invalid_value`, `confirmation_required` | cooling changes: a value fails the checks (a pump below 30 %), or a measurement was not confirmed |
 | 409 | `revision_mismatch`, `curve_in_use`, `blocked`, `busy` | cooling changes, see [Cooling](#changing-the-cooling) |
-| 413 | `payload_too_large` | the request body is larger than 1 MiB |
+| 409 | `too_many_faces` | 8 programs show a [face](#faces) already |
+| 413 | `payload_too_large` | the request body is too large: `POST /pair` 16 KiB, `POST /faces/{id}/values` 64 KiB, `PUT /faces/{id}` 6 MiB, everything else 1 MiB |
 | 415 | `unsupported_media_type` | `POST /pair` without `Content-Type: application/json` |
 | 428 | `precondition_required` | `PUT /cooling/config` without `If-Match` |
 | 429 | `rate_limited`, `too_many_pending` | pairing requests come too fast or too many wait |
+| 429 | `too_fast` | face calls come too fast or too many at once; `Retry-After: 1`, see [Faces](#faces) |
 | 500 | `internal` | unexpected failure |
 | 502 | `bad_gateway` | the community gallery could not be reached |
 | 503 | `unavailable` | the app has no window to open (`/gui/open`) |
@@ -854,8 +861,10 @@ Older versions answer `404 not_found`.
   at 100 °C or more, see `problem`), `device`, `write`, `sensor`, `stalled`, `service` (the sensor service does
   not answer, the fans run at their safe speed), `config_backup` (the stored settings were damaged and CaseHUD
   runs on its last safety copy), `halted` (the control was stopped while CaseHUD keeps running, for example by the end of the
-  session; fans and pump are not regulated, restart CaseHUD); `name` is the name the user gave the output concerned, or `""`; it is always
-  `""` for `service`, `config_backup` and `halted`. It is a code, not a sentence. A block by another program is not an alarm,
+  session; fans and pump are not regulated, restart CaseHUD),
+  `disclaimer` (the disclaimer is not accepted: CaseHUD sends nothing until the user accepts it in the CaseHUD window; `percent` of every
+  output is `null`, and an output is not `device_lost` for that reason alone; a standing pump (`pump`) comes first); `name` is the name the user gave the output concerned, or `""`; it is always
+  `""` for `service`, `config_backup`, `halted` and `disclaimer`. It is a code, not a sentence. A block by another program is not an alarm,
   `state` says it. Treat unknown codes generally.
 - `sensorsDisplayOnly` and `sensorSource` (since 1.2.1): `sensorsDisplayOnly` is `true` while all sensor readings come from a source
   other than the CaseHUD sensor service, that is LibreHardwareMonitor on port 8085 (`sensorSource` `lhm`) or a custom URL (`custom`).
@@ -879,8 +888,8 @@ Older versions answer `404 not_found`.
   `unproven` is `true` for a board pump whose speed sensor and control pairing is not proven yet (check pending or
   running); a failed check is `notMatched`, not `unproven`. `calibrating` is `true` while a running calibration or speed measurement (fan or pump) holds the output;
   the control goes on with the others.
-- `percent` is the duty CaseHUD sends, an integer 0-100 (in test mode and while `blocked` it is the calculated
-  value, not one that was sent). It is `null` exactly when that is not what the hardware gets. For `curve` and
+- `percent` is the duty CaseHUD sends, an integer 0-100 (in test mode and while `blocked` by another program it is the calculated
+  value, not one that was sent). While the disclaimer is not accepted it is `null`. Otherwise it is `null` exactly when that is not what the hardware gets. For `curve` and
   `manual` outputs it is never `null` except in these cases:
 
   | `percent` is `null` when | flag that says why |
@@ -983,7 +992,7 @@ The settings (*Areas*) switch the displays, the lighting and the cooling off one
 change an area that is off is answered `409` with the code `area_off` and changes nothing. This applies to
 the endpoints of the displays (`PATCH /panels/{id}`, `POST /panels/{id}/identify`, `POST /identify`,
 `POST /sets/apply`, `POST /scenes/{id}/activate`, `PATCH /rotation`, `POST /rotation/next`, `PATCH /automation`,
-`POST /power`, `POST /gaming`, `PATCH /awtrix`) while the display area is off, and to `PATCH /lighting` and
+`POST /power`, `POST /gaming`, `PATCH /awtrix`, `PUT /faces/{id}`, `POST /faces/{id}/values`) while the display area is off, and to `PATCH /lighting` and
 `POST /lighting/presets/{id}/apply` while the lighting area is off. `POST /cooling/preset` answers with its own
 code, `cooling_off`. Reading stays possible and shows the truth: `GET /status` has `areas`, an area that is
 off reports no panels, `awtrix.enabled` or `lighting.enabled` as `false`, and `GET /cooling` answers
@@ -1087,6 +1096,288 @@ when no window appeared (or the app has none). A client in
 the foreground (e.g. a fullscreen shell) should call
 `AllowSetForegroundWindow(pid)` with the `pid` from `api.json` right before,
 otherwise Windows' focus rules keep the window behind.
+
+## Faces
+
+Any program, commercial ones included, may send faces to CaseHUD through this API free of charge and without
+asking the author. This covers that only: CaseHUD itself stays under the [PolyForm Noncommercial License 1.0.0](../LICENSE).
+
+A face is a temporary design a game or launcher shows on the case displays, together with the values it
+sends for it, about once a second. CaseHUD keeps it in memory only: the displays' settings stay as they
+are and come back when the face ends. Only the user's decision (allowed, chosen displays) is saved.
+
+An older CaseHUD has no faces: `POST /pair` with `faces` answers `400 bad_request`, and the faces routes
+answer `404 not_found` (or `405`). Do not retry then; go on without a face.
+
+### Right and consent
+
+Ask for `"scopes": ["faces"]`: such a token can show faces and nothing else. `control` includes `faces`;
+`faces` together with `read` or `system` (without `control`) and `faces` for MCP are refused with 400.
+
+- A request for `faces` that the user allows (**Nur Faces**) is also the consent: the first face shows at once.
+- With a `control` token (also the Standard-Zugang of `api.json`) the user is still asked at the first face,
+  in the CaseHUD window. The window does **not** open by itself for this question; the face is
+  `waiting_consent` until then, and its lease runs, so keep sending values.
+- A face belongs to the program of the token, and a program has **one** face. All programs that use the
+  token of `api.json` count as one program, so pair your program.
+- The consent stays with the pairing. A token the user did not **Merken** ends when CaseHUD quits, and the
+  consent with it. Ask for access once, store the token, and read the current `port` from `api.json`.
+
+Faces are shown on bar displays (1920x480) by default; the user can choose other displays, also round fan
+and pump displays. A square display that is not round shows no face, and neither does a display the user
+switched off (**Aus**), although `GET /faces` still lists it.
+
+### Routes
+
+| Route | Body | Answer |
+|---|---|---|
+| `PUT /api/v1/faces/{id}` | the face | `200` state; registers it or replaces your face (its values are gone) |
+| `POST /api/v1/faces/{id}/values` | values | `200` state; sets the named values and renews the lease |
+| `DELETE /api/v1/faces/{id}` | | `204`, also when there is no such face; ends only your own. Works while the display area is off |
+| `GET /api/v1/faces` | | your face and the displays you may use |
+
+`{id}` is 1 to 32 characters of `a-z`, `0-9`, `_` and `-`. The window's own token is no program: it gets
+`403 forbidden` on the three writing routes and empty lists from `GET`.
+
+### Example
+
+PowerShell, with `curl.exe`. `TOKEN` and `ID` are placeholders.
+
+`pair.json`:
+
+```json
+{ "name": "Demo Launcher", "scopes": ["faces"] }
+```
+
+```powershell
+$port = (Get-Content "$env:APPDATA\casehud\api.json" -Raw | ConvertFrom-Json).port
+curl.exe -s -i -X POST "http://127.0.0.1:$port/api/v1/pair" -H "Content-Type: application/json" --data-binary "@pair.json"
+```
+
+```
+HTTP/1.1 202 Accepted
+{"id":"ID","status":"pending","expiresIn":120,"poll":"/api/v1/pair/ID"}
+```
+
+Poll once a second until the user has answered ([Pairing](#pairing)); the token comes once:
+
+```powershell
+curl.exe -s "http://127.0.0.1:$port/api/v1/pair/ID"
+```
+
+```
+{"status":"pending"}
+{"status":"approved","token":"TOKEN","scope":"faces","remembered":true}
+```
+
+`face.json`:
+
+```json
+{
+  "name": "Demo Launcher",
+  "game": "Example Game",
+  "leaseSeconds": 10,
+  "layouts": {
+    "bar": {
+      "width": 1920,
+      "height": 480,
+      "widgets": [
+        { "type": "value", "x": 0, "y": 0, "w": 640, "h": 480, "label": "FPS", "source": "Face/real_fps" },
+        { "type": "text", "x": 640, "y": 0, "w": 640, "h": 480, "source": "Face/upscaling", "text": "-", "size": 96 },
+        { "type": "value", "x": 1280, "y": 0, "w": 640, "h": 480, "label": "GPU", "source": "Temperatures/GPU Core" }
+      ]
+    }
+  }
+}
+```
+
+`values.json`:
+
+```json
+{ "values": [
+  { "id": "real_fps", "value": 38.8, "unit": "fps" },
+  { "id": "upscaling", "text": "Balanced" }
+] }
+```
+
+```powershell
+$token = "TOKEN"
+curl.exe -s -i -X PUT "http://127.0.0.1:$port/api/v1/faces/game" -H "X-Token: $token" --data-binary "@face.json"
+curl.exe -s -i -X POST "http://127.0.0.1:$port/api/v1/faces/game/values" -H "X-Token: $token" --data-binary "@values.json"
+curl.exe -s -i "http://127.0.0.1:$port/api/v1/faces" -H "X-Token: $token"
+curl.exe -s -i -X DELETE "http://127.0.0.1:$port/api/v1/faces/game" -H "X-Token: $token"
+```
+
+The answers, in this order (with one 1920x480 display, the `GET` a moment later):
+
+```
+HTTP/1.1 200 OK
+{"id":"game","state":"shown","reason":"","panels":["us88-0"],"expiresInMs":10000}
+
+HTTP/1.1 200 OK
+{"id":"game","state":"shown","reason":"","panels":["us88-0"],"expiresInMs":10000}
+
+HTTP/1.1 200 OK
+{"faces":[{"id":"game","state":"shown","reason":"","panels":["us88-0"],"expiresInMs":8486}],"displays":[{"id":"us88-0","name":"Universal Screen 8.8\"","shape":"bar","w":1920,"h":480}]}
+
+HTTP/1.1 204 No Content
+```
+
+`GET /faces` lists your own face only (at most one) and the connected displays you may show faces on:
+before the user answered, those that allowing would give; after a refusal, none. `shape` is `bar` or
+`round`, `w` and `h` are the display's pixels as it is mounted.
+
+### The face
+
+Unknown fields are refused on every level. Write the field names as given.
+
+| field | meaning and limits |
+|---|---|
+| `name` | required, 1 to 40 characters |
+| `game` | optional, at most 64 characters |
+| `pid` | optional process id; `0` or left out = none. It must be running (`400`, field `pid`). The face ends when that process ends (seen on Windows within about half a second) |
+| `leaseSeconds` | 2 to 30, default 5 |
+| `layouts.bar` | a layout of exactly 1920x480 |
+| `layouts.round` | a layout of exactly 480x480 for round displays |
+| `background` | optional picture behind the bar layout: PNG or JPEG as plain base64 (no `data:` URL), at most 4 MiB after decoding, at most 1920x480 pixels, a JPEG at most 32 scans. It is stretched to the area of the layout |
+
+At least one of the two layouts is needed. Texts (names, labels, units, value texts) must not contain
+control or format characters (this includes the zero-width joiner of combined emoji). The body may be
+6 MiB; `layouts` together at most 1 MiB.
+
+A display shows the layout of its shape. A layout is scaled to the display and, if the shape differs,
+centred with bars (a bar display mounted upright shows the bar layout small).
+
+**Layout fields** (the format of a design):
+
+| field | meaning and limits |
+|---|---|
+| `width`, `height` | required, see above |
+| `widgets` | 1 to 64 widgets |
+| `interval_ms` | how often the face is redrawn: 250 to 10000, left out or 0 = 1000. A new value shows at the next redraw |
+| `history_size` | samples kept for graphs, 0 to 600; below 2 = 90 |
+| `background`, `panel`, `foreground`, `muted`, `accent` | colours `#RRGGBB`: background, widget tiles (`""` = none), text, labels and tracks, default widget colour |
+| `scanlines` | CRT look |
+| `name` | at most 64 characters |
+| `round`, `set` | design hints; `set` is the default icon style |
+| `lang`, `lhm_url` | accepted and ignored: CaseHUD uses its own language and sensors |
+
+**Widget fields.** A field a type does not use is ignored, but its limit still applies. Out-of-range
+values are refused, not corrected.
+
+| field | meaning and limits |
+|---|---|
+| `type` | `gauge`, `value`, `bar`, `graph`, `text`, `clock`, `icon` or `box` (tile only) |
+| `x`, `y`, `w`, `h` | the rectangle, inside the canvas, `w` and `h` at least 1 (inline icons: may be 0) |
+| `label`, `text`, `unit`, `sub_unit` | at most 64 characters. `unit` overrides the unit of the reading, `"none"` hides it |
+| `source`, `sub_source` | a value or sensor, at most 200 characters, see below. `sub_source` is a second reading (`gauge`, centred `value`) |
+| `decimals`, `sub_decimals` | 0 to 6, default 0 |
+| `min`, `max`, `warn`, `crit` | scale and thresholds, each within ±1e12; `warn`/`crit` 0 = off |
+| `invert`, `smooth`, `tint` | lower is worse; fade colour towards warn/crit; number in the widget colour |
+| `color`, `color2` | `#RRGGBB`; `color2` is the second colour of the cyberpunk icon style; `color2` at most 256 characters |
+| `thickness` | ring width, 0 to 0.5 |
+| `sweep` | gauge arc, 0 to 360 degrees (0 = 270) |
+| `glow`, `ring_only` | gauge |
+| `segments`, `ticks` | 0 to 100 |
+| `align` | `value`: `"center"` |
+| `uniform`, `auto_decimals`, `value_size` | centred `value`: fixed type sizes; decimals only below 10; size of the number |
+| `size`, `value_size` | font sizes in px, 0 to 480 (0 = automatic); `size` at most 2 x `h`, `value_size` at most 4 x `h` |
+| `icon`, `style` | `pump`, `fan`, `flow`, `temp`, `chip`, `power`, `fps`, `clock`; `clean`, `neon`, `retro`, `cyberpunk`; at most 256 characters |
+| `speed` | icon animation factor, 0 to 4 (0 = 1) |
+| `inline` | icon only: `main`, `sub` or `label`, in front of that text of the widget before it |
+
+For a `clock`, `text` is a Go time layout such as `15:04`.
+
+Unknown names are accepted, so check them yourself: an unknown `type` draws only its tile, an unknown `icon`
+the fan, an unknown `style` is `clean`, and a colour that is not `#RRGGBB` becomes the default.
+
+The widgets of one layout together may cover at most 4 times the canvas. A widget counts as `w` x `h`. A
+widget with `uniform` counts, if that is more, as 0.6 x (characters of `label` x `size`² + 24 x
+`value_size`² + characters of `unit` x `value_size`² / 4, and with a `sub_source` also (24 + characters of
+`sub_unit`) x `size`²). There, a `size` or `value_size` of 0 counts as `h`.
+
+**Sources.** `Face/<value id>` reads a value of your face. CaseHUD's own sensors (as in designs, for
+example `Temperatures/GPU Core`) can be used beside them; `|` picks the first that exists
+(`Face/fps|FPS/Framerate`), and ` + ` and ` - ` (with spaces) add and subtract. A source may combine 4 terms
+with ` + ` and ` - `, each with 8 alternatives; more is `400 invalid_face`. Signs without spaces are part of a
+name (`Voltages/+12V`). A widget whose value has not arrived shows
+`--`; a `text` widget with a `source` shows its `text` until a value exists. A `text` widget shows only
+text values, the other widgets show numbers (a text value reads as 0 there). A value with the unit `°C` is
+shown in °F if the user chose that.
+
+A graph starts empty after a new `PUT`, after a change of the display's settings and whenever the face comes
+back after it was hidden, for example by a cooling alarm.
+
+### Values
+
+`{ "values": [ … ] }`, each entry:
+
+| field | meaning and limits |
+|---|---|
+| `id` | 1 to 32 characters of `a-z`, `0-9` and `_` |
+| `value` | a number within ±1e12, **or** |
+| `text` | a text of 1 to 64 characters. Exactly one of `value` and `text` |
+| `unit` | at most 8 characters, with `value` only |
+
+At most 64 entries per call and 64 different values per face; the body at most 64 KiB. A call is taken as
+a whole or not at all. Values not named keep what they had, and `{"values":[]}` only renews the lease.
+
+### Lease and rate
+
+A face ends when its lease runs out without a `POST` of values or a new `PUT`. Send values about once a
+second (also while the face is hidden); that renews the lease, so there is no need to repeat the `PUT`.
+The face also ends on `DELETE`, when the process `pid` ends, when CaseHUD quits, when the user switches the
+display area or the API off, revokes the access, lowers it to read only, or renews the Standard-Zugang
+(for its face).
+
+While a game runs, at most 4 pictures per second reach a display.
+
+| limit | |
+|---|---|
+| faces | 1 per program, 8 in all (`409 too_many_faces`) |
+| `PUT` | 1 per second and program, also after a `PUT` refused for its content or after a `DELETE`; 4 at once in all |
+| values | 4 calls per second and face; 2 at once per program, 16 in all |
+| body | must arrive within 10 s |
+
+`429 too_fast` means: try again after 1 s. CaseHUD answers it, in most cases without reading the body, and
+may close the connection, so treat a connection that breaks while you send the body the same way.
+
+### State
+
+`{"id","state","reason","panels","expiresInMs"}`: `state` is `waiting_consent`, `shown` or `hidden`;
+`reason` is empty unless `hidden`; `panels` are the displays showing the face (never `null`);
+`expiresInMs` is what is left of the lease.
+
+| state / reason | meaning | what the program should do |
+|---|---|---|
+| `waiting_consent` | the user has not answered yet | keep sending values; you may ask the user to open CaseHUD |
+| `shown` | on the displays in `panels` | keep sending |
+| `off` | the user does not allow this program's faces | stop or tell the user: Einstellungen → Zugänge, switch **Game-Faces** |
+| `alarm` | a cooling alarm; faces make way | keep sending: the face returns by itself when the alarm is over |
+| `user` | the user hid it | leave it; it stays hidden as long as this face exists, also after a `PUT` with the same id |
+| `displays_off` | the displays sleep or are switched off, or the user set every display that fits to **Aus** | keep sending |
+| `no_display` | no connected, allowed display fits your layouts | keep sending; send the layout of the other shape if you have none, or tell the user to choose a display |
+| `other_face` | a face registered later holds the display | keep sending; yours returns when the other ends |
+| `render_error` | the face cannot be drawn, or drawing it is too slow | simplify it and `PUT` again, not the same one in a loop. After slow drawing, faces of your program stay `render_error` for 10 s; a `PUT` in that time is accepted and shows when they are over |
+| `hidden`, reason empty | the face ended just now (its process is gone) | treat it as gone |
+
+### Errors
+
+| answer | when | what the program should do |
+|---|---|---|
+| `400 bad_request` | `POST /pair` is not valid (see [Right and consent](#right-and-consent)) | fix the request |
+| `400 invalid_face` | the message is `field: reason`; the field is `id`, `body`, `name`, `game`, `pid`, `leaseSeconds`, `layouts`, `layouts.bar`, `layouts.round`, `background` or `values` | fix it; do not repeat it unchanged (`body: could not be read`: the body did not arrive in time) |
+| `403 unauthorized` | unknown token, for example one that was not remembered after a restart | pair again |
+| `403 revoked` | the user took the access away | stop; do not ask again by yourself |
+| `403 insufficient_scope` | the token has no `faces` or `control` | tell the user |
+| `403 api_disabled` | the API is switched off | stop until `api.json` exists again |
+| `403 forbidden`, `403 not_for_mcp` | window token, wrong `Host`; MCP token | use a token of your own |
+| `404 not_found` | `POST` values: no live face with this id | `PUT` the face anew, once, then send values again |
+| `409 area_off` | the user switched the display area off (`PUT` and values) | stop; `PUT` again later, nothing comes back by itself |
+| `409 too_many_faces` | 8 programs show a face | try again later |
+| `413 payload_too_large` | see the limits above | send less |
+| `429 too_fast` | see [Lease and rate](#lease-and-rate) | try again after 1 s |
+| `500 internal` | unexpected failure | try again later |
 
 ## Gaming
 

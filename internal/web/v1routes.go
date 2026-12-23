@@ -13,10 +13,12 @@ import (
 // What a route needs from the caller. Reading needs "read", anything that
 // changes state (or drives hardware) needs "control". Ending or updating
 // CaseHUD and opening its window need "system", a right of its own that
-// "control" does not include. The pairing routes need no token.
+// "control" does not include. A program's own faces need "faces", which
+// "control" includes and "read" does not. The pairing routes need no token.
 const (
 	scopeRead    = "read"
 	scopeControl = "control"
+	scopeFaces   = "faces"
 	scopeSystem  = "system"
 	scopePublic  = "public"
 )
@@ -90,6 +92,7 @@ func (s *Server) v1Routes() []v1Route {
 	rs = append(rs, s.lightingRoutesV1()...)
 	rs = append(rs, s.coolingRoutesV1()...)
 	rs = append(rs, s.moreRoutesV1()...)
+	rs = append(rs, s.faceRoutesV1()...)
 	return append(rs, []v1Route{
 		{"GET /api/v1/update", scopeRead, s.v1Update},
 		{"POST /api/v1/update/check", scopeSystem, s.v1UpdateCheck},

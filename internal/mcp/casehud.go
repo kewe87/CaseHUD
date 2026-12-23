@@ -251,7 +251,9 @@ decimals, min, max, warn, crit, invert, color.
 - bar: horizontal bar with label and value; "segments": 12 makes an LED
   meter.
 - graph: history line of source between min and max.
-- text: static "text", size in px.
+- text: static "text", size in px. It may have a "source": when that reading
+  is a text, it is shown instead of "text". Sensors from list_sensors are
+  numbers, so keep "text" alone.
 - clock: "text" is a Go time layout, e.g. "15:04" or "Monday, 02.01.".
 
 warn/crit colour the value amber/red at or above the thresholds (0 = off);

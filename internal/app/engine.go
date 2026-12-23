@@ -69,9 +69,10 @@ type Engine struct {
 	workers       map[string]*worker
 	order         []string
 	clips         map[string]*media.Clip // cache: path@WxH
-	scanErr       string
-	manualRescans atomic.Int64 // manual searches, re-arm the watcher
-	watchGaveUp   atomic.Bool  // automatic rescans stopped after repeated failures
+	scanErr       string                 // last discovery error, also with other panels found
+	scanFailed    bool                   // the last discovery had an error and found nothing
+	manualRescans atomic.Int64           // manual searches, re-arm the watcher
+	watchGaveUp   atomic.Bool            // automatic rescans stopped after repeated failures
 	cancelFn      context.CancelFunc
 	stopPlanned   atomic.Bool // Stop was called: the program is ending on purpose
 	halted        atomic.Bool // the engine ended while the program was meant to go on
@@ -90,6 +91,7 @@ type Engine struct {
 	bootMu        sync.Mutex      // one boot picture removal at a time (bootlogo.go)
 	dv            devVideoState   // videos encoded for the displays (devvideo.go)
 	conf          confState       // other programs on the same devices (conflicts.go)
+	fc            faceState       // temporary designs of programs (faces.go)
 
 	// Now is the clock for leases and the like; nil = time.Now (tests set it).
 	Now        func() time.Time
@@ -152,6 +154,15 @@ func (e *Engine) Start(ctx context.Context) error {
 	}
 	e.ctx, e.cancelFn = context.WithCancel(ctx)
 	e.cfg = cfg
+	// State and configuration are complete before the first goroutine starts:
+	// from there on they are touched under their locks only.
+	migrateLegacyGaming(&e.cfg)
+	sanitizeLoadedConfig(&e.cfg)
+	e.aw = awtrixState{status: map[string]string{}, info: map[string]awtrixInfo{}, pushed: map[string]map[string]pushed{}}
+	e.awWake = make(chan struct{}, 1)
+	e.rot = rotationState{skip: make(chan struct{}, 1)}
+	e.auto = autoState{}
+	e.faceManager()
 	panel.SetOptions(panelOptions(cfg))
 	e.startSettingsCache(cfg)
 	e.clips = map[string]*media.Clip{}
@@ -167,13 +178,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	go e.watchCoolingAlarms(e.ctx)
 	go e.watchHalt(e.ctx)
 	go e.watchSensorGaming(e.ctx)
-	e.aw = awtrixState{status: map[string]string{}, info: map[string]awtrixInfo{}, pushed: map[string]map[string]pushed{}}
-	e.awWake = make(chan struct{}, 1)
 	go e.runAwtrix(e.ctx)
-	e.rot = rotationState{skip: make(chan struct{}, 1)}
-	e.auto = autoState{}
-	migrateLegacyGaming(&e.cfg)
-	sanitizeLoadedConfig(&e.cfg)
 	go e.runRotation(e.ctx)
 	go e.runIdle(e.ctx)
 	e.startConflicts()
@@ -188,8 +193,11 @@ func (e *Engine) Start(ctx context.Context) error {
 // providerFor is the standard provider plus the readings of the devices
 // CaseHUD talks to itself (pump heads, temperature hub).
 func (e *Engine) providerFor(c Config) metrics.Provider {
-	return providerWith(c, &metrics.Func{Fn: e.deviceReadings})
+	return newSensorProvider(c, &metrics.Func{Fn: e.deviceReadings})
 }
+
+// Seam for tests: the real provider polls the sensor service.
+var newSensorProvider = providerWith
 
 func providerWith(c Config, extra metrics.Provider) metrics.Provider {
 	url := c.SensorURL
@@ -444,6 +452,7 @@ func (e *Engine) StopUnplanned() { e.stop() }
 
 func (e *Engine) stop() {
 	e.cancelFn()
+	e.stopFaces()
 	e.waitCooling()
 	e.guardFinish()
 	// Wait for a running Rescan: it sees the cancelled context and closes
@@ -518,7 +527,7 @@ func (e *Engine) Rescan() {
 	if !e.outputAllowed() {
 		// The disclaimer is not accepted yet: no device is opened.
 		e.mu.Lock()
-		e.scanErr = ""
+		e.scanErr, e.scanFailed = "", false
 		e.mu.Unlock()
 		return
 	}
@@ -548,13 +557,17 @@ func (e *Engine) Rescan() {
 	e.setSensorSources(panels, sensors)
 	e.applyDeviceFlip(panels)
 
+	defer e.syncFaces(e.Clock()) // the new workers get their faces (runs after e.mu is released)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asleepNow = e.idleOff || e.powerOff
-	e.scanErr = ""
+	logged := e.scanErr // a lasting error is logged once, not at every search
+	e.scanErr, e.scanFailed = "", err != nil && len(panels) == 0
 	if err != nil {
 		e.scanErr = err.Error()
-		log.Println("panel discovery:", err)
+		if e.scanErr != logged {
+			log.Println("panel discovery:", err)
+		}
 	}
 	for _, p := range panels {
 		round := isRound(p)
@@ -887,7 +900,7 @@ func (e *Engine) SetLanguage(lang string) error {
 	}
 	e.mu.Unlock()
 	for _, w := range ws {
-		if c := w.current(); c.Mode == "design" {
+		if c := w.current(); c.Mode == "design" || w.currentFace() != nil {
 			w.reconfigure(c)
 		}
 	}
@@ -1008,6 +1021,8 @@ type worker struct {
 
 	switchCh chan switchReq // content changes from rotation
 	asleep   bool           // screen off while the screen saver runs (under mu)
+	face     *faceView      // the face to show instead of the content, nil = none (under mu)
+	faceRest time.Time      // no face is drawn before, after a slow frame (the loop's own)
 
 	encJPG  []byte // encode cache, see encode
 	encHash uint64
@@ -1028,8 +1043,12 @@ func (w *worker) current() PanelConfig {
 
 func (w *worker) setCurrent(c PanelConfig) {
 	w.mu.Lock()
+	switched := (w.cur.Mode == "off") != (c.Mode == "off")
 	w.cur = c
 	w.mu.Unlock()
+	if switched {
+		w.e.kickFaces() // a display that is off shows no face
+	}
 }
 
 func (w *worker) start(ctx context.Context, c PanelConfig) {
@@ -1046,6 +1065,7 @@ func (w *worker) startLocked(ctx context.Context, c PanelConfig) {
 	w.mu.Lock()
 	w.cancel, w.done = cancel, done
 	w.mu.Unlock()
+	w.setCurrent(c) // known at once; the loop shows at least one frame of it
 	go func() {
 		defer close(done)
 		w.run(ctx, c)
@@ -1264,7 +1284,6 @@ func (w *worker) sleepBacklight(v int) {
 }
 
 func (w *worker) run(ctx context.Context, c PanelConfig) {
-	w.setCurrent(c)
 	w.applyDevice(c)
 	w.syncOfflineClock()
 	sz := w.sizeFor(c.Rotation)
@@ -1284,6 +1303,7 @@ func (w *worker) run(ctx context.Context, c PanelConfig) {
 	}
 	var pending *switchReq
 	var lastLayer func() *image.RGBA // the last frame, when it went out in layers (see layers.go)
+	var shownFace faceRun            // the face lies over all of the above (see faces.go)
 	defer func() {
 		// A restart (settings change) must not drop a switch that was
 		// already taken off the channel, e.g. during a cascade delay.
@@ -1353,9 +1373,27 @@ func (w *worker) run(ctx context.Context, c PanelConfig) {
 			}
 		}
 		var wait time.Duration
-		if lw, compose, layered := w.layeredStep(src, now.Sub(start), trans.old != nil); layered {
+		if fv := w.faceNow(&shownFace, c, sz); fv != nil {
+			// Only the picture that goes out is the face's: it is sent like any
+			// other, which also ends the layer mode and a video on the display.
+			img, fw, ok := w.faceFrame(&shownFace, fv, sz)
+			if !ok {
+				continue // given up: the normal content
+			}
+			// No transition starts from, or runs on behind, a face.
+			trans.old, last, lastLayer = nil, nil, nil
+			var out image.Image = img
+			if id, ok := w.identifyFrame(sz, c.Theme); ok {
+				out, fw = id, 250*time.Millisecond
+			}
+			t0 := time.Now()
+			w.show(out)
+			wait = max(0, fw-time.Since(t0))
+		} else if lw, compose, layered := w.layeredStep(src, now.Sub(start), trans.old != nil); layered {
+			shownFace = faceRun{}
 			wait, last, lastLayer = lw, nil, compose
 		} else {
+			shownFace = faceRun{}
 			lastLayer = nil
 			var img *image.RGBA
 			img, wait = src.frame(now.Sub(start))
@@ -1380,6 +1418,9 @@ func (w *worker) run(ctx context.Context, c PanelConfig) {
 		}
 		if trans.old == nil && !w.identifying() {
 			wait = w.e.gameWait(wait) // a transition and the identify number keep their pace
+		}
+		if rest := time.Until(w.faceRest); rest > 0 {
+			wait = min(wait, rest) // a face may wait for its turn, see faceNow
 		}
 		if pending != nil {
 			wait = min(wait, max(0, time.Until(pending.at)))
@@ -1590,6 +1631,16 @@ func (s *SafeProvider) Get(src string) (metrics.Reading, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.p.Get(src)
+}
+
+// getWaited is Get that also tells how long a refresh in progress held it up.
+func (s *SafeProvider) getWaited(src string) (r metrics.Reading, ok bool, waited time.Duration) {
+	t := time.Now()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	waited = time.Since(t)
+	r, ok = s.p.Get(src)
+	return r, ok, waited
 }
 
 // All implements metrics.Provider.

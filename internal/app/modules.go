@@ -76,6 +76,7 @@ func (e *Engine) SetModules(m Modules) error {
 	}
 	if before.Display && !m.Display {
 		e.displaysOff()
+		e.DropFaces("") // none comes back by itself when the area is on again
 	}
 	if !before.Cooling && m.Cooling {
 		e.startCoolingModule()

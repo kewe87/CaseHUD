@@ -137,12 +137,13 @@ func run(cmd string, args []string) error {
 			return cmdRun([]target{{layout: layout, display: lcd.PNGDisplay{Path: *pngOut}}}, prov, layout.IntervalMS)
 		}
 		panels, err := panel.Discover()
-		if err != nil {
-			return err
-		}
 		if len(panels) == 0 {
+			if err != nil {
+				return err
+			}
 			return fmt.Errorf("no supported display found (try 'casehud devices', or --png FILE to render to a file)")
 		}
+		warnDiscovery(err)
 		var targets []target
 		for _, p := range panels {
 			if *brightness >= 0 {
@@ -155,6 +156,13 @@ func run(cmd string, args []string) error {
 			targets = append(targets, target{layout: layout.ScaledTo(sz.X, sz.Y), display: panelDisplay{p}})
 		}
 		return cmdRun(targets, prov, layout.IntervalMS)
+	}
+}
+
+// warnDiscovery reports the displays that could not be opened while others were.
+func warnDiscovery(err error) {
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
 	}
 }
 
@@ -171,13 +179,14 @@ type target struct {
 
 func cmdDevices() error {
 	panels, err := panel.Discover()
-	if err != nil {
-		return err
-	}
 	if len(panels) == 0 {
+		if err != nil {
+			return err
+		}
 		fmt.Println("no supported display found")
 		return nil
 	}
+	warnDiscovery(err)
 	for _, p := range panels {
 		sz := p.Size()
 		fmt.Printf("%-16s %-40s %dx%d\n", p.ID(), p.Name(), sz.X, sz.Y)

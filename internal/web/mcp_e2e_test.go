@@ -140,7 +140,7 @@ func TestMCPReadOnly(t *testing.T) {
 		t.Fatalf("render needs read only: %v", err)
 	}
 	_, err := tools["save_design"].Handler(json.RawMessage(`{"id":"x","design":{"width":100,"height":100,"widgets":[]}}`))
-	if err == nil || !strings.Contains(err.Error(), "Einstellungen > Zugriffe") {
+	if err == nil || !strings.Contains(err.Error(), "Einstellungen > Zugänge") {
 		t.Fatalf("save with read access: %v", err)
 	}
 }

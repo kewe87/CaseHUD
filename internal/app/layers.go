@@ -169,6 +169,8 @@ func (s *designSource) hudWait() time.Duration {
 // is being prepared or when the layer mode cannot be used for this frame).
 func (s *designSource) plainFrame() (*image.RGBA, time.Duration, bool) {
 	switch {
+	case s.under != nil:
+		return s.opaqueOver(), s.hudWait(), true
 	case s.layerable:
 		return s.opaqueHUD(s.solid), s.hudWait(), true
 	case s.video != nil:
@@ -187,6 +189,19 @@ func (s *designSource) opaqueHUD(c color.RGBA) *image.RGBA {
 		return s.opaque
 	}
 	img := solidImage(s.hud.Rect, c)
+	over(img, s.hud)
+	s.opaque, s.opaqueFor = img, s.hud
+	return img
+}
+
+// opaqueOver is the HUD over the picture under, kept while the HUD does not
+// change.
+func (s *designSource) opaqueOver() *image.RGBA {
+	if s.opaque != nil && s.opaqueFor == s.hud {
+		return s.opaque
+	}
+	img := image.NewRGBA(s.under.Rect)
+	copy(img.Pix, s.under.Pix)
 	over(img, s.hud)
 	s.opaque, s.opaqueFor = img, s.hud
 	return img

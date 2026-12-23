@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kewe87/casehud/internal/lcd"
+	"github.com/kewe87/casehud/internal/metrics"
 )
 
 // source produces a panel's frames: a design, media or a blank screen.
@@ -204,6 +205,11 @@ type designSource struct {
 	frameDur time.Duration
 	bg       func(time.Duration) *image.RGBA
 
+	// A face (see faces.go) reads its values through prov (nil = the sensors)
+	// and may lie over a still picture, under.
+	prov  metrics.Provider
+	under *image.RGBA
+
 	// Layer mode (see layers.go): layerable = the HUD is drawn transparent and
 	// goes to the device as an overlay over a picture of colour solid; video =
 	// the device plays this video behind the HUD; mkBG builds bg when it is
@@ -227,17 +233,25 @@ type designSource struct {
 	hudNew bool
 }
 
+// provider is what the design reads its values from.
+func (s *designSource) provider() metrics.Provider {
+	if s.prov != nil {
+		return s.prov
+	}
+	return s.w.e.prov
+}
+
 // update samples the sensors and redraws the HUD when due.
 func (s *designSource) update() {
 	fresh := time.Since(s.sampled) >= s.interval-s.frameDur/2
 	if fresh {
 		// Sensors are sampled at the design's interval; in between, frames
 		// only run while values are still gliding.
-		s.r.Sample(s.w.e.prov)
+		s.r.Sample(s.provider())
 		s.sampled = time.Now()
 	}
 	if s.hud == nil || fresh || !s.settled {
-		s.hud, s.settled = s.r.Frame(s.w.e.prov)
+		s.hud, s.settled = s.r.Frame(s.provider())
 		s.hudNew = true
 	}
 }
@@ -263,7 +277,7 @@ func (s *designSource) frame(t time.Duration) (*image.RGBA, time.Duration) {
 	over(img, s.hud)
 	d := time.Second / time.Duration(min(maxFPS(s.w.p), backgroundFPS))
 	if icons {
-		s.r.DrawIcons(img, s.w.e.prov)
+		s.r.DrawIcons(img, s.provider())
 		d = min(d, lcd.IconFrameInterval)
 	}
 	return img, d
@@ -272,7 +286,7 @@ func (s *designSource) frame(t time.Duration) (*image.RGBA, time.Duration) {
 // withIcons returns the HUD with the icons drawn on top.
 func (s *designSource) withIcons() *image.RGBA {
 	if !s.reuse {
-		return s.r.ComposeIcons(s.hud, s.w.e.prov)
+		return s.r.ComposeIcons(s.hud, s.provider())
 	}
 	if s.out == nil || s.out.Rect != s.hud.Rect {
 		s.out = image.NewRGBA(s.hud.Rect)
@@ -290,7 +304,7 @@ func (s *designSource) withIcons() *image.RGBA {
 			}
 		}
 	}
-	s.r.DrawIcons(s.out, s.w.e.prov)
+	s.r.DrawIcons(s.out, s.provider())
 	return s.out
 }
 

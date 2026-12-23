@@ -165,10 +165,7 @@ func discoverUSB(models ...*usModel) ([]Panel, error) {
 		}
 		out = append(out, p)
 	}
-	if len(out) == 0 && len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 // setInfo records the device the panel talks to.

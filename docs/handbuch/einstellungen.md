@@ -114,7 +114,7 @@ Ein einmaliger Hinweis („KI-App gefunden: {App}“, **Verbinden …**, **Nicht
 (Expertenmodus) Hier stehen alle Programme mit Zugriff auf CaseHUD.
 
 - Programme fragen den Zugriff selbst an. Im CaseHUD-Fenster erscheint „{Programm} möchte auf CaseHUD zugreifen“ (Anfrage über API oder MCP).
-  - **Ablehnen**, **Nur lesen** oder **Steuern**.
+  - **Ablehnen**, **Nur lesen**, **Nur Faces** oder **Steuern**. **Nur Faces** gibt es nur über die API: Das Programm darf nur eigene, temporäre Faces zeigen ([Displays → Game-Faces](displays.md#game-faces)).
   - **Auch System erlauben (Beenden, Updates)** gibt es nur zusammen mit **Steuern** und nur für die API.
   - **Merken**: Der Zugriff bleibt nach einem Neustart erhalten. Sonst gilt er, bis CaseHUD beendet wird.
 - Je Eintrag: **Rechte ändern** (gilt sofort), **Entziehen** (das Programm verliert den Zugriff sofort; eine neue Anfrage muss erneut bestätigt werden). Angezeigt werden Rechte und „zuletzt verwendet“.

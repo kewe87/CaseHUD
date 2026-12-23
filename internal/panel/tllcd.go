@@ -196,10 +196,7 @@ func discoverTLLCD() ([]Panel, error) {
 	for _, p := range fans {
 		out = append(out, p)
 	}
-	if len(out) == 0 && len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 func tlPosID(port, slot int) string { return fmt.Sprintf("tllcd-p%d-i%d", port, slot) }

@@ -222,6 +222,12 @@ func (e *Engine) calibrationRig(c coolingState, o coolingOutputConfig) (calRig, 
 	switch e.measureBlockOf(c, o) {
 	case "":
 	case "blocked":
+		switch reason, _ := c.blockedNow(); reason {
+		case coolingBlockedDisclaimer:
+			return calRig{}, errors.New("the disclaimer is not accepted yet")
+		case coolingBlockedCheck:
+			return calRig{}, errors.New("the check for other fan programs is not possible")
+		}
 		return calRig{}, errors.New("another fan program is in charge")
 	case "notReleased":
 		return calRig{}, fmt.Errorf("the pump %q is not released for CaseHUD", o.ID)

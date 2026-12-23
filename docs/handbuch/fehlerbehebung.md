@@ -42,7 +42,7 @@
 
 ## Kühlung
 
-**Die Lüfter reagieren nicht auf die Kurven.** Im **Testbetrieb** gibt CaseHUD nichts aus: **Einstellungen → Bereiche → CaseHUD regelt die Lüfter** einschalten ([Regelbetrieb und Testbetrieb](kuehlung.md#regelbetrieb-und-testbetrieb)). Läuft ein anderes Lüfterprogramm oder ist der Haftungshinweis unbestätigt, bleibt die Ausgabe blockiert.
+**Die Lüfter reagieren nicht auf die Kurven.** Im **Testbetrieb** gibt CaseHUD nichts aus: **Einstellungen → Bereiche → CaseHUD regelt die Lüfter** einschalten ([Regelbetrieb und Testbetrieb](kuehlung.md#regelbetrieb-und-testbetrieb)). Läuft ein anderes Lüfterprogramm oder ist der Haftungsausschluss nicht bestätigt, bleibt die Ausgabe blockiert.
 
 **Kein Reiter „Kühlung“.** Der Reiter erscheint nur mit gefundenem Lüfter-Controller oder eingerichteter Kühlung; der Bereich darf nicht abgeschaltet sein.
 

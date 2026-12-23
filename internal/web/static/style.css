@@ -175,6 +175,7 @@ main { padding: var(--s5) var(--s5) 64px; max-width: 1440px; margin: 0 auto; }
 #groups > .section:first-child, #designs-sets > .section:first-child { margin-top: 0; }
 .banner { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s3) var(--s4); margin-bottom: var(--s4); color: var(--muted); }
 .banner.error { border-color: var(--danger-line); color: var(--danger-ink); }
+#scan-error { white-space: pre-line; }
 .empty { text-align: center; padding: 64px var(--s5); color: var(--muted); }
 .empty h2 { color: var(--text); margin: var(--s4) 0 var(--s2); }
 .empty-icon { width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
@@ -273,7 +274,7 @@ main { padding: var(--s5) var(--s5) 64px; max-width: 1440px; margin: 0 auto; }
 .drawer-preview.round { border-radius: 50%; }
 .drawer-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .drawer-body { flex: 1; overflow: auto; scroll-padding: var(--s3) 0; overscroll-behavior: contain; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s5); }
-.drawer-foot { padding: var(--s3) var(--s5); border-top: 1px solid var(--border); }
+.drawer-foot, .drawer-face { padding: var(--s3) var(--s5); border-top: 1px solid var(--border); }
 .drawer-foot button { width: 100%; }
 .drawer-foot:has(#dr-apply-all[hidden]) { display: none; }
 body.drawer-open { overflow: hidden; }
@@ -388,7 +389,7 @@ body.drawer-open { overflow: hidden; }
 .snippet { margin: var(--s2) 0 0; padding: 10px var(--s3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-ctl); font-size: 12px; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
 /* Expert mode: advanced settings stay hidden for beginners. */
-body:not(.expert-mode) .expert { display: none !important; }
+body:not(.expert-mode) .expert:not(.keep) { display: none !important; }
 
 /* ---------- editor ---------- */
 .editor { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; }
@@ -467,6 +468,8 @@ body:not(.expert-mode) .expert { display: none !important; }
 .cool-alarm-banner[hidden] { display: none; }
 .cool-alarm-banner .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex: none; }
 .cool-alarm-banner #cool-alarm-text { flex: 1; }
+/* "Open cooling" leads nowhere on the cooling tab itself. */
+body:has(#tab-cooling.active) #cool-alarm-open { display: none; }
 .update-banner .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .update-banner #update-text { flex: 1; }
 .update-notes { margin: 0; padding: var(--s3) var(--s5); max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9em; background: var(--surface, transparent); border-bottom: 1px solid var(--border); }
@@ -605,7 +608,7 @@ details.more[open] > summary { margin-bottom: var(--s2); }
   .drawer-preview { width: 48px; height: 48px; }
   .drawer-preview.wide { width: 120px; height: auto; }
   .drawer-body { padding: var(--s4); gap: var(--s4); }
-  .drawer-foot { padding: var(--s2) var(--s4); }
+  .drawer-foot, .drawer-face { padding: var(--s2) var(--s4); }
 }
 
 /* ---------- narrower windows ---------- */
@@ -1394,7 +1397,8 @@ button.icon-btn.pencil:hover { color: var(--text); }
 }
 /* On a phone the wiring plan keeps its width and scrolls inside its own frame, never the page. */
 @media (max-width: 640px) {
-  .cool-board { overflow-x: auto; overscroll-behavior-x: contain; }
+  /* Shorter cables: the three columns fit into 640 px with the padding on both sides. */
+  .cool-board { --cool-cable-gap: minmax(32px, 1fr); overflow-x: auto; overscroll-behavior-x: contain; }
   .cool-layout, #cool-setup { min-width: 0; }
 }
 #tab-cooling button.sm { font-size: 13px; padding: 0 var(--s3); }
@@ -1431,6 +1435,21 @@ button.icon-btn.pencil:hover { color: var(--text); }
 .notice-actions button[hidden] { display: none; }
 #access-req .check-row { margin-top: var(--s2); }
 
+/* faces of games and launchers */
+/* A name is read in full where the user decides about the program, and cut only on a display's card and in its view. */
+.prog-name { overflow-wrap: anywhere; }
+.face-mark .prog-name, .face-shown .prog-name { display: inline-block; max-width: min(100%, 24ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+#face-ask-text { flex: 1 1 220px; min-width: 0; }
+.acc-faces { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.acc-displays { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+/* A list of boxes reads with the box before its name, also in a card. */
+.card .acc-displays .check-row { flex-direction: row; justify-content: flex-start; gap: var(--s2); }
+.face-shown { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.face-shown > span { min-width: 0; font-weight: 600; }
+.face-shown > button { flex: none; }
+/* The face has ended: its place stays, without button and hint. */
+#dr-face.gone button, #dr-face.gone > p { visibility: hidden; }
+
 /* ---------- AI connection ---------- */
 .update-banner[hidden] { display: none; }
 #ai-hint-text { flex: 1; }
@@ -1443,9 +1462,10 @@ button.icon-btn.pencil:hover { color: var(--text); }
 
 /* review fixes: dialogs, rights choice, AI connection */
 .notice-icon.neutral { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-@media (min-width: 481px) { #access-req .notice-actions button { flex: 1 1 110px; } }
+@media (min-width: 481px) { #access-req .notice-actions button { flex: 1 1 100px; } } /* four in one row */
 .check-sub { margin-left: var(--s3); padding-left: var(--s3); border-left: 2px solid var(--border-strong); }
 input.switch:disabled { opacity: var(--disabled); cursor: not-allowed; }
+input.switch[aria-disabled="true"] { opacity: var(--disabled); }
 .check-row:has(input:disabled) { cursor: default; }
 button[aria-disabled="true"] { opacity: var(--disabled); cursor: default; }
 .card.rows > .card-intro { margin: 0; border-top: 0; }

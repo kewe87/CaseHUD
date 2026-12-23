@@ -120,7 +120,7 @@ func TestOpenAPIIsWellFormed(t *testing.T) {
 				t.Errorf("%s %s: no responses", method, path)
 			}
 			switch op["x-scope"] {
-			case "read", "control", "system", "public":
+			case "read", "control", "faces", "system", "public":
 			default:
 				t.Errorf("%s %s: scope %v", method, path, op["x-scope"])
 			}
@@ -147,6 +147,65 @@ func TestPublicRoutesAreOnlyThePairingOnes(t *testing.T) {
 	}
 }
 
+// The description names the right for faces wherever it lists the scopes.
+func TestOpenAPIDescribesFaces(t *testing.T) {
+	s, _ := testServer(t)
+	doc, err := s.OpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"read, control, faces, system", "scope is read, control or faces", "scope faces"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the description lacks %q", want)
+		}
+	}
+}
+
+// The faces routes carry their codes, and no answer they cannot give.
+func TestOpenAPIDescribesTheFaceRoutes(t *testing.T) {
+	s, _ := testServer(t)
+	doc, err := s.OpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	statuses := func(path, method string) string {
+		o := doc["paths"].(map[string]any)[path].(map[string]any)[method].(map[string]any)
+		var out []string
+		for st := range o["responses"].(map[string]any) {
+			out = append(out, st)
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	for _, tc := range []struct{ path, method, want string }{
+		{"/api/v1/faces/{id}", "put", "200 400 403 409 413 429"},
+		{"/api/v1/faces/{id}/values", "post", "200 400 403 404 409 413 429"},
+		{"/api/v1/faces/{id}", "delete", "204 400 403"},
+		{"/api/v1/faces", "get", "200 403"},
+		{"/api/v1/pair", "post", "202 400 403 409 413 415 429"},
+	} {
+		if got := statuses(tc.path, tc.method); got != tc.want {
+			t.Errorf("%s %s: %s, want %s", tc.method, tc.path, got, tc.want)
+		}
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"waiting_consent", "displays_off", "no_display", "other_face", "render_error",
+		"invalid_face", "too_many_faces", "too_fast", "area_off", "6 MiB", "4 MiB", "1920x480", "expiresInMs",
+		"written as given", "32 scans", "four at once",
+		"64 KiB", "16 KiB", "16 in all", "after 1 s", "connection that breaks while the body is sent"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the description lacks %q", want)
+		}
+	}
+}
+
 // The scope of a route follows what it does: every route that is not a GET and
 // not one of the listed read-only POSTs needs control.
 func TestScopesFollowTheMethod(t *testing.T) {
@@ -156,6 +215,11 @@ func TestScopesFollowTheMethod(t *testing.T) {
 		method, _, _ := strings.Cut(r.Pattern, " ")
 		switch {
 		case r.Scope == scopePublic:
+		case r.Scope == scopeFaces:
+			// A faces token reaches these: only the faces themselves.
+			if !strings.Contains(r.Pattern, " /api/v1/faces") {
+				t.Errorf("%s is open to a token for faces only", r.Pattern)
+			}
 		case method == "GET" && r.Scope != scopeRead:
 			t.Errorf("%s needs %s but only reads", r.Pattern, r.Scope)
 		case method != "GET" && r.Scope == scopeRead && !readOnlyPost[r.Pattern] && r.Pattern != "DELETE /api/v1/token":

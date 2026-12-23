@@ -162,17 +162,22 @@ func (e *Engine) runWatch(ctx context.Context) {
 	w := &watcher{
 		fingerprint: panel.Fingerprint,
 		failingFor:  e.deviceFailingSince,
-		scanFailed: func() bool {
-			e.mu.Lock()
-			failed := e.scanErr != ""
-			e.mu.Unlock()
-			return failed || e.displayUnopened()
-		},
-		rescan:   e.Rescan,
-		manual:   e.manualRescans.Load,
-		onGaveUp: e.watchGaveUp.Store,
+		scanFailed:  e.scanBroken,
+		rescan:      e.Rescan,
+		manual:      e.manualRescans.Load,
+		onGaveUp:    e.watchGaveUp.Store,
 	}
 	w.run(ctx)
+}
+
+// scanBroken tells the watcher to search again: the last discovery failed and
+// found nothing, or a present display is not open. An error next to panels that
+// were found is only reported, since a rescan reopens every display.
+func (e *Engine) scanBroken() bool {
+	e.mu.Lock()
+	failed := e.scanFailed
+	e.mu.Unlock()
+	return failed || e.displayUnopened()
 }
 
 // ManualRescan is the user's "search again": it also re-arms the watcher.

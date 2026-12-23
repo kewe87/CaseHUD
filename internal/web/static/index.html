@@ -50,6 +50,11 @@
   <button id="ai-hint-off" class="button" data-i18n="ai.hint.off"></button>
   <button id="ai-hint-close" class="icon-btn" data-i18n-aria="btn.close" aria-label="Close">✕</button>
 </div>
+<div id="face-ask" class="update-banner" role="status" hidden>
+  <span class="dot"></span><span id="face-ask-text"></span>
+  <button id="face-allow" class="button primary" data-i18n="face.allow"></button>
+  <button id="face-deny" class="button" data-i18n="face.deny"></button>
+</div>
 <div id="cool-alarm-banner" class="cool-alarm-banner" role="alert" hidden>
   <span class="dot"></span><span id="cool-alarm-text"></span>
   <button id="cool-alarm-open" class="button" data-i18n="cool.alarmOpen"></button>
@@ -646,6 +651,13 @@
       <p class="sub" data-i18n="field.firmware.sub"></p>
     </div>
   </div>
+  <div class="field drawer-face" id="dr-face" hidden>
+    <div class="face-shown">
+      <span id="dr-face-text"></span>
+      <button id="dr-face-hide" class="ghost" data-i18n="face.hide" aria-describedby="dr-face-hint"></button>
+    </div>
+    <p class="sub" id="dr-face-hint" data-i18n="face.hide.hint"></p>
+  </div>
   <div class="drawer-foot">
     <button id="dr-apply-all" class="ghost"></button>
   </div>
@@ -764,6 +776,7 @@
   </div>
   <div class="notice-body">
     <p id="access-hint"></p>
+    <p id="access-faces-hint" data-i18n="acc.req.hint.faces" hidden></p>
     <label class="check-row check-sub" id="access-system-row"><input type="checkbox" class="switch" id="access-system"><span><b data-i18n="acc.sys"></b><small data-i18n="acc.sys.sub"></small></span></label>
     <label class="check-row"><input type="checkbox" class="switch" id="access-remember"><span><b data-i18n="acc.remember"></b><small data-i18n="acc.remember.sub"></small></span></label>
     <small id="access-count" class="sub"></small>
@@ -771,6 +784,7 @@
   <div class="notice-actions">
     <button class="ghost" id="access-deny" data-i18n="acc.req.deny"></button>
     <button class="ghost" id="access-read" data-i18n="acc.scope.read"></button>
+    <button class="ghost" id="access-faces" data-i18n="acc.scope.faces"></button>
     <button class="primary" id="access-control" data-i18n="acc.scope.control"></button>
   </div>
 </dialog>
@@ -809,6 +823,7 @@
 <script src="app.js"></script>
 <script src="disclaimer.js"></script>
 <script src="setup.js"></script>
+<script src="faces.js"></script>
 <script src="access.js"></script>
 <script src="aiconnect.js"></script>
 <script src="lighting.js"></script>

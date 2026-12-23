@@ -8,7 +8,7 @@ CaseHUD lässt sich von außen steuern: über eine lokale HTTP-API (`/api/v1`) f
 
 - **Standardmäßig aus.** Die Schalter liegen unter **Einstellungen → Schnittstellen** (Expertenmodus): **Schnittstelle für andere Programme (API)** und **MCP-Schnittstelle für KI-Apps**. Sie lassen sich nur im Fenster ändern, nie über die API.
 - **Nur lokal.** Erreichbar ist nur `127.0.0.1`, mit Token. Es gibt keine Cloud-Anbindung.
-- **Rechte je Programm.** Jedes Programm bekommt nur die Rechte, die du ihm gibst: **Nur lesen**, **Steuern** und getrennt **System** (Beenden, Updates).
+- **Rechte je Programm.** Jedes Programm bekommt nur die Rechte, die du ihm gibst: **Nur lesen**, **Nur Faces**, **Steuern** und getrennt **System** (Beenden, Updates).
 - **Kopplung.** Ein Programm fragt den Zugriff im CaseHUD-Fenster an; die Anfrage bestätigen oder ablehnen ([Zugänge](einstellungen.md#zugänge)). Erteilte Zugriffe sind dort einsehbar und entziehbar.
 
 ## API für andere Programme
@@ -18,6 +18,10 @@ CaseHUD lässt sich von außen steuern: über eine lokale HTTP-API (`/api/v1`) f
 3. Aufrufe gehen an `http://127.0.0.1:<Port>/api/v1/…`.
 
 Erreichbar sind Status, Displays, Designs, Layouts, Szenen, Rotation, Automatik, Beleuchtung (inkl. Vorlagen), Kühlung (inkl. Presets, manuellem Modus und Kalibrierung), Einstellungen sowie Update und Beenden (nur mit dem Recht „System“). Für die stille Installation: `CaseHUD-Setup-x.y.z.exe /VERYSILENT /API=1` schaltet die API ein.
+
+## Game-Faces
+
+Spiele und Launcher können mit dem Recht **Nur Faces** (oder **Steuern**) ein vorübergehendes Bild auf den Displays zeigen. Erlauben, Displays wählen und Ausblenden beschreibt [Displays → Game-Faces](displays.md#game-faces), die Schnittstelle [docs/API.md](../API.md#faces). Über MCP gibt es keine Faces.
 
 ## MCP für KI-Apps
 

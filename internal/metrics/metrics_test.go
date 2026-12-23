@@ -26,6 +26,21 @@ const sampleLHM = `{"id":0,"Text":"Sensor","Value":"","Children":[
      {"id":13,"Text":"Pump","Value":"2150 RPM","Children":[]},
      {"id":14,"Text":"Fan #2","Value":"-","Children":[]}]}]}]}]}]}`
 
+// A text of a reading is for the displays only: the sensor lists of the API and
+// the window are readings as JSON and must never carry it.
+func TestReadingTextStaysOutOfJSON(t *testing.T) {
+	rs := []Reading{{Key: "k", Path: "p", Value: 1, Unit: "%", Text: "private words"}}
+	for _, v := range []any{rs[0], &rs[0], rs, map[string]Reading{"a": rs[0]}} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := string(b); strings.Contains(s, "private") || strings.Contains(strings.ToLower(s), `"text"`) || !strings.Contains(s, `"Value":1`) {
+			t.Errorf("%T: %s", v, s)
+		}
+	}
+}
+
 func TestFlattenAndMatch(t *testing.T) {
 	var root lhmNode
 	if err := json.Unmarshal([]byte(sampleLHM), &root); err != nil {

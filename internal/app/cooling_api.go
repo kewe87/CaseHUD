@@ -67,7 +67,8 @@ type CoolingAPIOutput struct {
 	// CaseHUD does not control yet (notReleased, notMatched, noSource, or not
 	// proven yet by the match check), or an output in calibration with no
 	// measured duty yet. While calibrating it is the duty the measurement
-	// sends. Mode "curve" or "manual" otherwise always has a number.
+	// sends. Mode "curve" or "manual" otherwise always has a number, except
+	// while the disclaimer is not accepted: then every output is null.
 	Percent *int `json:"percent"`
 	// Mode is "curve", "manual" or "none" (not regulated, a pump that is only watched).
 	Mode string `json:"mode"`
@@ -139,15 +140,23 @@ func (e *Engine) CoolingAPIView() CoolingAPI {
 		return out
 	}
 	regulated := c.cfg.regulated()
+	held := v.Blocked == coolingBlockedDisclaimer
 	for i, o := range v.Outputs {
 		if i >= len(regulated) || len(out.Outputs) >= coolingAPIMaxList {
 			break
 		}
 		cfg := regulated[i]
+		// The fan controller is not opened while the disclaimer is open: that
+		// it cannot be read says nothing about the device.
+		if held && tlOutputID.MatchString(o.ID) {
+			o.DeviceLost = false
+		}
 		ao := CoolingAPIOutput{ID: o.ID, Name: clipName(firstOf(cfg.Name, cfg.ID), coolingAPIMaxName), Kind: "fan",
 			Mode: cfg.mode(), Manual: o.Manual, Problem: outputProblem(o),
 			Unregulated: o.Unregulated, NotReleased: o.NotReleased, NotMatched: o.NotMatched, NoSource: o.NoSource, Calibrating: o.Calibrating, Unproven: o.Unproven}
-		ao.Percent = apiPercent(o, v.Measure)
+		if !held {
+			ao.Percent = apiPercent(o, v.Measure)
+		}
 		switch {
 		case cfg.Pump:
 			ao.Kind = "pump"
@@ -231,7 +240,7 @@ func apiAlarm(v CoolingView) *CoolingAPIAlarm {
 		// The name is the damaged file kept in the data folder: nothing of the
 		// file system leaves the program.
 		return &CoolingAPIAlarm{Code: "config_backup"}
-	case coolingAlarmPump, coolingAlarmStale, coolingAlarmConfig, coolingAlarmDevice, coolingAlarmWrite, coolingAlarmSensor, coolingAlarmStalled, coolingAlarmService, coolingAlarmHalted, coolingAlarmEmergency:
+	case coolingAlarmPump, coolingAlarmStale, coolingAlarmConfig, coolingAlarmDevice, coolingAlarmWrite, coolingAlarmSensor, coolingAlarmStalled, coolingAlarmService, coolingAlarmHalted, coolingAlarmEmergency, coolingBlockedDisclaimer:
 	default:
 		return nil
 	}
